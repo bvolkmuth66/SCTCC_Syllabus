@@ -3,6 +3,8 @@
  *
  * Lets the office that owns a college section edit its wording as plain text, see it as it
  * will look in the syllabus, check it, and send the change by email to the reviewer.
+ * Dates and lists (the academic calendar and the course AI practices) are edited in a
+ * form instead; content-data-editor.js has those forms.
  * Nothing is saved or published from this page: the reviewer opens the emailed change
  * (bottom of the page), downloads the updated file, and publishes it through GitHub.
  */
@@ -11,11 +13,13 @@
 
   const config = window.SCTCC.config;
   const contentText = window.SCTCC.contentText;
+  const contentData = window.SCTCC.contentData;
   const sanitize = window.SCTCC.contentLoader.sanitizeFragmentHtml;
   const reviewer = config.contentReviewer || { name: "", email: "" };
   const START = "SCTCC college content change";
   const TEXT_START = "----- NEW WORDING (plain text) -----";
   const TEXT_END = "----- END OF CHANGE -----";
+  const DATA_START = "----- NEW DATES OR LIST (do not edit below this line) -----";
 
   const state = {
     manifest: null,
@@ -25,8 +29,21 @@
     original: "",          /* the current wording as plain text */
     fileText: "",          /* the current file, as it is in the repository */
     sentText: null,        /* the wording last sent, to tell unsent edits apart */
-    reviewerFile: null     /* the updated file a reviewer can download */
+    reviewerFile: null,    /* the updated file a reviewer can download */
+    data: null,            /* dates and lists: the data being edited */
+    dataOriginal: null     /* dates and lists: the data as it is in the repository */
   };
+
+  /* Dates and lists sections; the file names come from content-manifest.json. */
+  const DATA_SECTIONS = [
+    { id: "academic-calendar", kind: "calendar", manifestKey: "academicCalendarFile", step2: "Edit the dates" },
+    { id: "ai-practices", kind: "aiPractices", manifestKey: "aiPracticesFile", step2: "Edit the practices" }
+  ];
+  const isData = () => Boolean(state.section && state.section.kind);
+  const kindOf = () => contentData.kinds[state.section.kind];
+  /* What is being edited, as text: the wording, or the data as JSON. */
+  const currentValue = () => (isData() ? JSON.stringify(state.data) : $("ce-text").value);
+  const originalValue = () => (isData() ? JSON.stringify(state.dataOriginal) : state.original);
 
   const $ = (id) => document.getElementById(id);
 
@@ -76,6 +93,11 @@
       return;
     }
     state.sections = (state.manifest.sections || []).filter((section) => /^[a-z0-9-]+\.html$/.test(section.file || ""));
+    DATA_SECTIONS.forEach((entry) => {
+      const file = state.manifest[entry.manifestKey];
+      if (!/^[a-z0-9-]+\.json$/.test(file || "")) return;
+      state.sections.push({ ...entry, file, title: contentData.kinds[entry.kind].title });
+    });
     const sorted = state.sections.slice().sort((a, b) => a.title.localeCompare(b.title));
     $("ce-section").replaceChildren(
       el("option", { value: "" }, "Choose a section"),
@@ -101,10 +123,28 @@
     }
     try {
       state.fileText = await fetchText(section.file);
+      if (section.kind) state.dataOriginal = JSON.parse(state.fileText);
     } catch (error) {
-      $("ce-section-info").replaceChildren(el("p", { class: "ce-notice ce-error", role: "alert" }, `The current wording of ${section.title} could not be loaded. Reload the page and try again.`));
+      $("ce-section-info").replaceChildren(el("p", { class: "ce-notice ce-error", role: "alert" }, `The current ${section.kind ? "version" : "wording"} of ${section.title} could not be loaded. Reload the page and try again.`));
       return false;
     }
+    $("ce-data-area").hidden = !section.kind;
+    $("ce-text-area").hidden = Boolean(section.kind);
+    $("ce-step2-text").textContent = section.step2 || "Edit the wording";
+    if (section.kind) {
+      state.source = null;
+      state.original = "";
+      state.data = contentData.clone(state.dataOriginal);
+      showDataInfo(section);
+      $("ce-data-intro").textContent = kindOf().intro;
+      kindOf().render(state.data, $("ce-data"), updateData);
+      $("ce-step2").hidden = false;
+      $("ce-step3").hidden = false;
+      updateData();
+      return true;
+    }
+    state.data = null;
+    state.dataOriginal = null;
     state.source = contentText.fromHtml(state.fileText);
     state.original = state.source.text;
     showSectionInfo(section);
@@ -130,6 +170,46 @@
     if (section.pending) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. Type the approved wording below and send it; the reviewer will add it to the syllabus."));
     if (state.source.fields.length) notes.push(el("p", { class: "ce-notice" }, `This section has ${state.source.fields.length === 1 ? "a fill-in" : "fill-ins"} that each instructor’s syllabus supplies: ${state.source.fields.map((field) => `{${field.label}}`).join(", ")}. Keep ${state.source.fields.length === 1 ? "it" : "them"} where ${state.source.fields.length === 1 ? "it is" : "they are"}.`));
     $("ce-section-info").replaceChildren(info, ...notes);
+  }
+
+  function showDataInfo(section) {
+    const data = state.dataOriginal;
+    const rows = [
+      ["Owner", data.owner || "Academic Affairs (to be confirmed)"],
+      ["Last reviewed", data.lastReviewed || "Not recorded"],
+      ["Last edited by", data.lastEditedBy || "Not recorded"],
+      ["Where it appears", section.kind === "calendar"
+        ? "Every syllabus: the course dates, the drop and withdraw dates, and the no-class days in the course calendar"
+        : "The course AI statement (section 3.5), when an instructor starts from one of these practices"]
+    ];
+    $("ce-section-info").replaceChildren(el("dl", { class: "ce-facts" }, rows.flatMap(([term, value]) => [el("dt", null, term), el("dd", null, value)])));
+  }
+
+  /* Dates and lists: checks and the list of changes, after every edit. */
+  let dataTimer = 0;
+  function updateData() {
+    window.clearTimeout(dataTimer);
+    dataTimer = window.setTimeout(() => {
+      if (!isData()) return;
+      const problems = kindOf().check(state.data);
+      const box = $("ce-data-checks");
+      if (!problems.length) box.replaceChildren(el("p", { class: "ce-ok" }, "✓ No problems found."));
+      else {
+        const list = (items, label) => items.length ? [
+          el("p", { class: label === "Fix before sending" ? "ce-label-error" : "ce-label-warning" }, `${label} (${items.length})`),
+          el("ul", null, items.map((problem) => el("li", null, problem.target
+            ? el("button", { type: "button", class: "ce-link-button", "data-target": problem.target }, problem.message)
+            : problem.message)))
+        ] : [];
+        box.replaceChildren(...list(problems.filter((p) => p.level === "error"), "Fix before sending"),
+          ...list(problems.filter((p) => p.level !== "error"), "Please check"));
+      }
+      const changes = kindOf().changes(state.dataOriginal, state.data);
+      $("ce-diff-summary").textContent = changes.length
+        ? `${changes.length} change${changes.length === 1 ? "" : "s"}:`
+        : "No changes yet: these are the current values.";
+      $("ce-diff").replaceChildren(...(changes.length ? [el("ul", { class: "cd-change-list" }, changes.map((change) => el("li", null, change)))] : []));
+    }, 150);
   }
 
   /* ---------------- Step 2: edit, preview, check ---------------- */
@@ -229,8 +309,9 @@
   /* ---------------- Step 3: changes, send ---------------- */
 
   function hasUnsentEdits() {
-    const text = $("ce-text").value;
-    return Boolean(state.section) && text !== state.original && text !== state.sentText;
+    if (!state.section) return false;
+    const value = currentValue();
+    return value !== originalValue() && value !== state.sentText;
   }
 
   /* Word-by-word comparison (longest common subsequence), for the "Your changes" view. */
@@ -284,14 +365,36 @@
     }, 300);
   }
 
+  function lastReviewed() {
+    return isData() ? (state.dataOriginal.lastReviewed || "not recorded") : (headerValue(state.source.header, "LAST-REVIEWED") || "not recorded");
+  }
+
   function submissionText() {
     const name = $("ce-name").value.trim();
     const title = $("ce-title").value.trim();
     const reason = $("ce-reason").value.trim();
+    if (isData()) {
+      const changes = kindOf().changes(state.dataOriginal, state.data);
+      return [
+        START,
+        `Section: ${state.section.title} (content/${state.section.file})`,
+        `Based on the version last reviewed: ${lastReviewed()}`,
+        `From: ${name}, ${title}`,
+        `Date: ${today()}`,
+        `What changed and why: ${reason || "(not given)"}`,
+        "",
+        "Changes:",
+        ...changes.map((change) => `- ${change}`),
+        "",
+        DATA_START,
+        JSON.stringify(state.data, null, 1),
+        TEXT_END
+      ].join("\n");
+    }
     return [
       START,
       `Section: ${state.section.title} (content/${state.section.file})`,
-      `Based on the version last reviewed: ${headerValue(state.source.header, "LAST-REVIEWED") || "not recorded"}`,
+      `Based on the version last reviewed: ${lastReviewed()}`,
       `From: ${name}, ${title}`,
       `Date: ${today()}`,
       `What changed and why: ${reason || "(not given)"}`,
@@ -303,12 +406,18 @@
   }
 
   function readyToSend() {
+    if (isData()) {
+      const errors = kindOf().check(state.data).filter((problem) => problem.level === "error");
+      if (currentValue() === originalValue()) return { ok: false, focus: $("ce-data"), message: "There are no changes to send yet. Make your changes in step 2 first." };
+      if (errors.length) return { ok: false, focus: $("ce-data-checks-title"), message: `Fix ${errors.length === 1 ? "the problem" : `the ${errors.length} problems`} under Checks in step 2 first.` };
+    } else {
     const errors = contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
     if ($("ce-text").value === state.original) {
       return { ok: false, focus: $("ce-text"), message: "There are no changes to send yet. Edit the wording in step 2 first." };
     }
     if (errors.length) {
       return { ok: false, focus: $("ce-checks-title"), message: `Fix ${errors.length === 1 ? "the problem" : `the ${errors.length} problems`} under Checks in step 2 first.` };
+    }
     }
     if (!$("ce-name").value.trim()) return { ok: false, focus: $("ce-name"), message: "Type your name, so the reviewer knows who sent the change." };
     if (!$("ce-title").value.trim()) return { ok: false, focus: $("ce-title"), message: "Type your title or office." };
@@ -329,7 +438,7 @@
     if (!ready.ok) {
       showResult(result, ready.message, true);
       if (ready.focus) {
-        if (ready.focus.tagName === "H3") ready.focus.setAttribute("tabindex", "-1");
+        if (ready.focus.tagName === "H3" || ready.focus.tagName === "DIV") ready.focus.setAttribute("tabindex", "-1");
         ready.focus.focus();
       }
       return;
@@ -342,13 +451,14 @@
     } catch (error) { /* the message below says how to get the text another way */ }
 
     const subject = `College content change: ${state.section.title}`;
-    const fullBody = `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is a change to the college wording for review.\n\n${text}\n`;
+    const what = isData() ? `the college ${state.section.kind === "calendar" ? "dates" : "course AI practices"}` : "the college wording";
+    const fullBody = `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is a change to ${what} for review.\n\n${text}\n`;
     /* Long email addresses (mailto links) are cut off by some mail programs, so long changes are pasted instead. */
     const fits = encodeURIComponent(fullBody).length < 1800;
     const body = fits ? fullBody
-      : `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is a change to the college wording for review.\n\n[Press Ctrl+V (Command+V on a Mac) here to paste the change.]\n`;
+      : `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is a change to ${what} for review.\n\n[Press Ctrl+V (Command+V on a Mac) here to paste the change.]\n`;
     const href = `mailto:${encodeURIComponent(reviewer.email || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    state.sentText = $("ce-text").value;
+    state.sentText = currentValue();
     lastMailto = href;
     window.location.href = href;
 
@@ -388,12 +498,13 @@
 
   function parseSubmission(text) {
     const value = String(text || "").replace(/\r\n?/g, "\n");
-    if (!value.includes(START) || !value.includes(TEXT_START) || !value.includes(TEXT_END)) return null;
-    const file = (/Section:.*\(content\/([a-z0-9-]+\.html)\)/.exec(value) || [])[1];
+    const startMarker = value.includes(DATA_START) ? DATA_START : TEXT_START;
+    if (!value.includes(START) || !value.includes(startMarker) || !value.includes(TEXT_END)) return null;
+    const file = (/Section:.*\(content\/([a-z0-9-]+\.(?:html|json))\)/.exec(value) || [])[1];
     const from = ((/From:\s*([^\n]*)/.exec(value) || [])[1] || "").trim();
     const based = ((/Based on the version last reviewed:\s*([^\n]*)/.exec(value) || [])[1] || "").trim();
-    const wording = value.slice(value.indexOf(TEXT_START) + TEXT_START.length, value.indexOf(TEXT_END)).replace(/^\n+|\n+$/g, "");
-    return { file, from, based, wording };
+    const wording = value.slice(value.indexOf(startMarker) + startMarker.length, value.indexOf(TEXT_END)).replace(/^\n+|\n+$/g, "");
+    return { file, from, based, wording, isData: startMarker === DATA_START };
   }
 
   async function openSubmission() {
@@ -412,6 +523,7 @@
     $("ce-section").value = section.id;
     const loaded = await chooseSection(section.id, { force: true });
     if (!loaded) return;
+    if (section.kind) { openDataSubmission(section, parsed, result); return; }
     $("ce-text").value = parsed.wording;
     state.sentText = parsed.wording;
     update();
@@ -436,8 +548,50 @@
     $("ce-step3-title").scrollIntoView({ block: "start" });
   }
 
+  function openDataSubmission(section, parsed, result) {
+    let data;
+    try {
+      data = JSON.parse(parsed.wording);
+    } catch (error) {
+      showResult(result, "The dates or list in this change are damaged (an email program may have changed them). Ask the sender to save a copy of the change (.txt) and attach it instead.", true);
+      return;
+    }
+    const shapeOk = section.kind === "calendar" ? Array.isArray(data.terms) : Array.isArray(data.practices);
+    if (!shapeOk) {
+      showResult(result, `This change does not contain ${section.title}.`, true);
+      return;
+    }
+    state.data = data;
+    kindOf().render(state.data, $("ce-data"), updateData);
+    state.sentText = currentValue();
+    updateData();
+    const errors = kindOf().check(state.data).filter((problem) => problem.level === "error");
+    const current = lastReviewed();
+    const messages = [el("p", null, `Opened the change to ${section.title} from ${parsed.from || "an unnamed sender"}. Its changes are listed in step 3.`)];
+    if (parsed.based && parsed.based !== current) {
+      messages.push(el("p", { class: "ce-label-warning" }, `Note: the change was based on the version reviewed ${parsed.based}, but the current file was reviewed ${current}. Check that it doesn’t undo a newer change.`));
+    }
+    if (errors.length) {
+      messages.push(el("p", { class: "ce-label-error" }, `It has ${errors.length} problem${errors.length === 1 ? "" : "s"} to fix first (see Checks in step 2). Fix them, or ask the sender.`));
+    } else {
+      state.reviewerFile = { name: section.file, editedBy: parsed.from || "" };
+      $("ce-download-file").hidden = false;
+      messages.push(el("p", null, "Choose Download the updated file, then upload it to the content folder on GitHub (Add file → Upload files) and create a pull request. Any edits you make above are included in the download."));
+    }
+    showResult(result, messages, errors.length > 0);
+    $("ce-step3-title").scrollIntoView({ block: "start" });
+  }
+
   function downloadUpdatedFile() {
     if (!state.section || !state.reviewerFile) return;
+    if (isData()) {
+      if (kindOf().check(state.data).some((problem) => problem.level === "error")) {
+        showResult($("ce-reviewer-result"), "Fix the problems under Checks in step 2 before downloading the file.", true);
+        return;
+      }
+      downloadText(state.section.file, kindOf().toFile(state.data, { date: today(), editedBy: state.reviewerFile.editedBy }), "application/json;charset=utf-8");
+      return;
+    }
     const errors = contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
     if (errors.length) {
       showResult($("ce-reviewer-result"), "Fix the problems under Checks in step 2 before downloading the file.", true);
@@ -477,6 +631,23 @@
       const button = event.target.closest("[data-line]");
       if (button) goToLine(Number(button.getAttribute("data-line")));
     });
+    $("ce-data-start-over").addEventListener("click", () => {
+      if (!isData()) return;
+      if (currentValue() !== originalValue() && !window.confirm("Start over? This brings back the current values and removes your changes.")) return;
+      state.data = contentData.clone(state.dataOriginal);
+      kindOf().render(state.data, $("ce-data"), updateData);
+      updateData();
+      $("ce-data").querySelector("input, select, textarea").focus();
+    });
+    $("ce-data-checks").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-target]");
+      if (!button) return;
+      const target = document.getElementById(button.getAttribute("data-target"));
+      if (!target) return;
+      const field = target.matches("input, select, textarea") ? target : target.querySelector("input, select, textarea");
+      (field || target).focus();
+      (field || target).scrollIntoView({ block: "center" });
+    });
     $("ce-send").addEventListener("click", send);
     $("ce-download-copy").addEventListener("click", downloadCopy);
     $("ce-open-submission").addEventListener("click", openSubmission);
@@ -490,5 +661,5 @@
   bind();
   loadManifest();
 
-  window.SCTCC.contentEditor = { parseSubmission, diffWords, lastMailto: () => lastMailto };
+  window.SCTCC.contentEditor = { parseSubmission, diffWords, lastMailto: () => lastMailto, submissionText: () => (state.section ? submissionText() : "") };
 })();

@@ -18,7 +18,7 @@
   <main id="ce-main" class="ce-main" tabindex="-1">
     <section class="ce-intro" aria-labelledby="ce-intro-title">
       <h2 id="ce-intro-title" class="visually-hidden">About this editor</h2>
-      <p><strong>Nothing you do here changes anyone’s syllabus.</strong> You edit a copy of your section as plain text. When you send it, your change goes by email to the reviewer, <span id="ce-reviewer-name">the syllabus builder reviewer</span>, who checks it and then publishes it. Until then the current wording stays in place.</p>
+      <p><strong>Nothing you do here changes anyone’s syllabus.</strong> You edit a copy of your section: wording as plain text, and dates and lists in a form. When you send it, your change goes by email to the reviewer, <span id="ce-reviewer-name">the syllabus builder reviewer</span>, who checks it and then publishes it. Until then the current wording stays in place.</p>
       <p>You can’t break anything: if you lose your way, choose <strong>Start over</strong> to bring back the current version.</p>
     </section>
 
@@ -26,8 +26,8 @@
 
     <!-- Step 1 -->
     <section class="ce-step" aria-labelledby="ce-step1-title">
-      <h2 id="ce-step1-title"><span class="ce-step-number">1</span> Choose your section</h2>
-      <label for="ce-section">Section to edit</label>
+      <h2 id="ce-step1-title"><span class="ce-step-number">1</span> Choose what to edit</h2>
+      <label for="ce-section">College wording, dates, or lists</label>
       <select id="ce-section" aria-describedby="ce-section-info">
         <option value="">Loading sections…</option>
       </select>
@@ -36,9 +36,20 @@
 
     <!-- Step 2 -->
     <section class="ce-step" id="ce-step2" aria-labelledby="ce-step2-title" hidden>
-      <h2 id="ce-step2-title"><span class="ce-step-number">2</span> Edit the wording</h2>
+      <h2 id="ce-step2-title"><span class="ce-step-number">2</span> <span id="ce-step2-text">Edit the wording</span></h2>
 
-      <div class="ce-columns">
+      <!-- Dates and lists (academic calendar, AI practices): a form instead of plain text -->
+      <div id="ce-data-area" hidden>
+        <p id="ce-data-intro" class="ce-notice"></p>
+        <div id="ce-data" class="cd-form"></div>
+        <div class="ce-actions"><button type="button" id="ce-data-start-over" class="ce-quiet-small">Start over</button></div>
+        <div class="ce-checks" aria-labelledby="ce-data-checks-title">
+          <h3 id="ce-data-checks-title">Checks</h3>
+          <div id="ce-data-checks" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="ce-columns" id="ce-text-area">
         <div class="ce-edit-column">
           <div class="ce-toolbar" role="toolbar" aria-label="Formatting" aria-controls="ce-text">
             <button type="button" data-format="bold" aria-keyshortcuts="Control+B"><strong>Bold</strong></button>
@@ -112,7 +123,7 @@
     <!-- Reviewer -->
     <details class="ce-reviewer" id="ce-reviewer">
       <summary>For the reviewer: open a change that was sent to you</summary>
-      <p>Paste the whole change from the email, from “SCTCC college content change” to “END OF CHANGE”, then choose <strong>Open this change</strong>. It opens above with its changes shown. Then download the updated file and upload it to the <code>content</code> folder on GitHub as a pull request.</p>
+      <p>Paste the whole change from the email, from “SCTCC college content change” to “END OF CHANGE”, then choose <strong>Open this change</strong>. It opens above with its changes shown (wording, dates, or lists). Then download the updated file and upload it to the <code>content</code> folder on GitHub as a pull request.</p>
       <label for="ce-submission">Change from the email</label>
       <textarea id="ce-submission" rows="8"></textarea>
       <div class="ce-actions">
@@ -126,6 +137,7 @@
   <script src="js/syllabus-config.js"></script>
   <script src="js/content-loader.js"></script>
   <script src="js/content-text.js"></script>
+  <script src="js/content-data-editor.js"></script>
   <script src="js/content-editor.js"></script>
 </body>
 </html>
