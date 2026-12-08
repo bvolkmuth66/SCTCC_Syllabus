@@ -355,6 +355,28 @@ body[data-mode="instructor"] .student-only {
   font-weight: 700;
 }
 
+/* A marker that opens the editor at its field: looks like the marker, acts like a button. */
+button.missing-link {
+  font: inherit;
+  font-weight: 700;
+  line-height: inherit;
+  text-align: inherit;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.15em;
+}
+
+button.missing-link:hover {
+  text-decoration-style: solid;
+}
+
+button.missing-link:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
 /* ---------- Table of contents ---------- */
 
 .toc {

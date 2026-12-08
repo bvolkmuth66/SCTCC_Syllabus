@@ -370,5 +370,10 @@ window.SCTCC = window.SCTCC || {};
     return { errors, warnings, notices };
   }
 
-  window.SCTCC.validation = Object.freeze({ validate, groupForPath, PLACEHOLDERS });
+  /* The field behind a "[Label needed]" marker, or "" if there is none. */
+  function pathForMarker(label) {
+    return MARKER_PATHS[label] || "";
+  }
+
+  window.SCTCC.validation = Object.freeze({ validate, groupForPath, pathForMarker, PLACEHOLDERS });
 })();

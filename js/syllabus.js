@@ -40,8 +40,15 @@
 
   /* ---------- Small rendering helpers ---------- */
 
-  function missing(label) {
-    return el("span", { class: "missing-value" }, `[${label} needed]`);
+  /*
+   * "[Label needed]" marker. When the builder knows which field fills it, the marker
+   * is a button that opens the editor at that field (also from Student preview).
+   */
+  function missing(label, path) {
+    const target = path || (SCTCC.validation ? SCTCC.validation.pathForMarker(label) : "");
+    if (!target) return el("span", { class: "missing-value" }, `[${label} needed]`);
+    return el("button", { type: "button", class: "missing-value missing-link", "data-go-path": target },
+      `[${label} needed]`, el("span", { class: "visually-hidden" }, " Go to field"));
   }
 
   function valueOr(value, label) {
@@ -218,7 +225,7 @@
     if (entry.fragment) {
       const holder = el("div", { class: "fragment-body" });
       holder.appendChild(entry.fragment.cloneNode(true));
-      SCTCC.contentLoader.applyFieldTokens(holder, resolveField, describeField);
+      SCTCC.contentLoader.applyFieldTokens(holder, resolveField, describeField, (field) => missing(describeField(field), field));
       wrapper.appendChild(holder);
     } else {
       wrapper.appendChild(el("p", { class: "notice notice-error instructor-only", role: "note" },
@@ -1086,6 +1093,14 @@
     bindPageEvents();
     setUpFeedbackLink();
     SCTCC.editor.init(app);
+    /* "[… needed]" markers in the syllabus open the editor at their field. */
+    const page = document.querySelector(".page");
+    if (page) {
+      page.addEventListener("click", (event) => {
+        const marker = event.target.closest("button.missing-link[data-go-path]");
+        if (marker) SCTCC.editor.focusField(marker.getAttribute("data-go-path"));
+      });
+    }
     SCTCC.calendarBridge.init(app);
     render(); /* show the blank syllabus immediately while college content loads */
     updateFileStatus();

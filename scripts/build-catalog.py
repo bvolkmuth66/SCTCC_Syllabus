@@ -104,16 +104,22 @@ def course_section(lines):
 # Words that appear inside lines anywhere in the catalog (not split at a line end).
 # Used to decide whether a hyphen at the end of a line belongs to the word.
 VOCABULARY = set()
+# Single words (the pieces of hyphenated words too), for telling syllable breaks apart.
+WORDS = set()
 WORD = re.compile(r"[A-Za-z][A-Za-z-]*[A-Za-z]")
 
 
 def learn_vocabulary(lines):
     VOCABULARY.clear()
+    WORDS.clear()
     for line in lines:
         words = WORD.findall(line)
         if line.rstrip().endswith("-") and words:
             words = words[:-1]
+        if words and re.match(r"[a-z]", line):
+            words = words[1:]  # may be the second half of a word split on the line before
         VOCABULARY.update(word.lower() for word in words)
+        WORDS.update(piece.lower() for word in words for piece in word.split("-") if len(piece) > 1)
 
 
 def join_hyphenated(first, second):
@@ -124,6 +130,11 @@ def join_hyphenated(first, second):
     hyphenated = f"{head}-{tail}".lower()
     joined = f"{head}{tail}".lower()
     keep_hyphen = second[:1].isupper()           # Wide-Area, MN-DOT
+    if "-" in head:
+        # "point-to-" + "point" (both pieces are words) keeps its hyphen;
+        # "Latin-Amer-" + "ican" (a syllable break) does not.
+        last_piece = head.rsplit("-", 1)[1].lower()
+        keep_hyphen = last_piece in WORDS and tail.lower() in WORDS
     if hyphenated in VOCABULARY and joined not in VOCABULARY:
         keep_hyphen = True                       # point-to-point
     elif joined in VOCABULARY and hyphenated not in VOCABULARY:
