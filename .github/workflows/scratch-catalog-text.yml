@@ -1,0 +1,26 @@
+# TEMPORARY: extracts catalog text for parser development. Branch will be deleted.
+name: Scratch catalog text
+on:
+  push:
+    branches: [scratch-catalog-text]
+    paths: [".github/workflows/scratch-catalog-text.yml"]
+permissions:
+  contents: write
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - run: |
+          mkdir -p scratch
+          curl -fsSL -A "Mozilla/5.0" -o a.pdf "https://sctcc.edu/sites/default/files/uploads/doc/2026-08/Catalog_2026-27_access.pdf"
+          curl -fsSL -A "Mozilla/5.0" -o b.pdf "https://sctcc.edu/sites/default/files/uploads/doc/2025-07/SCTCC_Catalog%202025-26_access.pdf"
+          pdftotext a.pdf scratch/2026-27.txt
+          pdftotext b.pdf scratch/2025-26.txt
+          pdftotext -layout a.pdf scratch/2026-27-layout.txt
+          ls -la a.pdf b.pdf scratch
+          curl -sI -H "Origin: https://bvolkmuth66.github.io" "https://sctcc.edu/sites/default/files/uploads/doc/2026-08/Catalog_2026-27_access.pdf" > scratch/headers.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scratch && git commit -m "Scratch catalog text" && git push
