@@ -308,8 +308,18 @@ def download(url, destination):
         out.write(response.read())
 
 
-def build(entry, text):
+def build(entry, text, allow_drop=False):
     courses, problems = parse_catalog(text)
+    # A big drop in courses usually means the PDF was read differently (a new
+    # pdftotext version or a changed layout), not that courses were removed.
+    previous_path = os.path.join(CONTENT, entry["file"])
+    if os.path.exists(previous_path) and not allow_drop:
+        with open(previous_path, encoding="utf-8") as handle:
+            previous = json.load(handle).get("courseCount", 0)
+        if previous and len(courses) < previous * 0.95:
+            raise CatalogError(
+                f"Only {len(courses)} courses were read, down from {previous}. The file was not changed. "
+                "Check the pdftotext version and the catalog layout, or rerun with --allow-drop if courses were really removed.")
     data = {
         "id": entry["id"],
         "label": entry["label"],
@@ -329,6 +339,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pdf", action="append", default=[], help="ID=path to a local catalog PDF")
     parser.add_argument("--text", action="append", default=[], help="ID=path to pdftotext output")
+    parser.add_argument("--allow-drop", action="store_true", help="write the file even if far fewer courses are read")
     args = parser.parse_args()
     local_pdf = dict(item.split("=", 1) for item in args.pdf)
     local_text = dict(item.split("=", 1) for item in args.text)
@@ -352,7 +363,7 @@ def main():
                     pdf_path = os.path.join(folder, "catalog.pdf")
                     download(entry["sourceUrl"], pdf_path)
                     text = pdf_to_text(pdf_path)
-            path, count, problems = build(entry, text)
+            path, count, problems = build(entry, text, args.allow_drop)
             print(f'{entry["label"]}: {count} courses written to {os.path.relpath(path, ROOT)}')
             for problem in problems:
                 print(f"  note: {problem}")

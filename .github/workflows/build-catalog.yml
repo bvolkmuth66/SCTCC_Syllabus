@@ -30,7 +30,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: the parser is tuned to pdftotext (poppler) 24.02 on Ubuntu 24.04. Newer
+    # poppler reads the catalog's columns differently (tested 2026-12-08 with 26.01:
+    # 658 of 790 courses, missing spaces). Retest before changing this.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install pdftotext
