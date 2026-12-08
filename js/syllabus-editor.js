@@ -239,8 +239,10 @@ window.SCTCC = window.SCTCC || {};
     return group("editor-course", "Course", [
       note("Use the information from the official SCTCC Course Outline."),
       el("div", { class: "field-row" },
-        field("text", "course.prefix", "Course prefix", { hint: "For example: CPTR", narrow: true }),
+        field("text", "course.prefix", "Course prefix", { hint: "For example: CPTR, or type CPTR 1118", narrow: true }),
         field("text", "course.number", "Course number", { hint: "For example: 1118", narrow: true, inputmode: "numeric" })),
+      el("div", { class: "button-row" }, actionButton("fill-from-catalog", "Fill from the catalog…", "btn-small", { "aria-describedby": "fill-from-catalog-hint" })),
+      el("p", { id: "fill-from-catalog-hint", class: "field-hint" }, "Looks up the course and offers its title, credits, description, outcomes, requisites, and MnTC goal area for you to review. Everything stays editable."),
       field("text", "course.title", "Course title"),
       el("div", { class: "field-row" },
         field("select", "course.term", "Term", { choices: TERMS, narrow: true }),
@@ -910,7 +912,8 @@ window.SCTCC = window.SCTCC || {};
       el("p", null, el("strong", null, `${status.code} ${entry.title}: compared with the ${label}`)),
       termNote,
       el("dl", { class: "vendor-details catalog-results" }, rows),
-      el("p", { class: "editor-note" }, "The catalog can contain errors. If your text is correct, keep it; differences are listed for review in Check before saving as PDF but do not stop you from saving.")));
+      el("p", { class: "editor-note" }, "The catalog can contain errors. If your text is correct, keep it; differences are listed for review in Check before saving as PDF but do not stop you from saving."),
+      el("div", { class: "button-row" }, actionButton("fill-from-catalog", "Fill from the catalog…", "btn-small"))));
     box.querySelectorAll("details > summary").forEach((summary) => {
       if (openSections.has(summary.textContent)) summary.parentElement.open = true;
     });
@@ -1244,8 +1247,20 @@ window.SCTCC = window.SCTCC || {};
 
     const path = control.getAttribute("data-path");
     if (!path) return;
-    const value = readControl(control);
+    let value = readControl(control);
     if (value === undefined) return;
+    /* "ITEC 1230" typed in the prefix box: put the number in its own box. */
+    if (path === "course.prefix") {
+      const both = String(value).trim().match(/^([A-Za-z]{3,4})\s*-?\s*(\d{4}[A-Za-z]?)$/);
+      if (both) {
+        value = both[1].toUpperCase();
+        control.value = value;
+        data.course.number = both[2].toUpperCase();
+        const numberBox = root.querySelector("#f-course-number");
+        if (numberBox) numberBox.value = data.course.number;
+        announce(`Course prefix ${value}, number ${data.course.number}.`);
+      }
+    }
     util.setPath(data, path, value);
 
     const vendorName = /^vendors\.(\d+)\.name$/.exec(path);
@@ -1643,6 +1658,10 @@ window.SCTCC = window.SCTCC || {};
           : `Ready to print. ${result.warnings.length} item${result.warnings.length === 1 ? "" : "s"} to review.`);
         break;
       }
+
+      case "fill-from-catalog":
+        SCTCC.catalogFill.open();
+        break;
 
       case "catalog-use-description":
       case "catalog-use-outcomes": {

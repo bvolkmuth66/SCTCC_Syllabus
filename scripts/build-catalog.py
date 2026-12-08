@@ -50,6 +50,11 @@ FOOTER_LINES = [
     re.compile(r"^Page \d+$"),
 ]
 SECTION_START = "Course Descriptions & Outcomes"
+# Page layout of the catalog PDF (US Letter, points). Measured on the 2025-26 and
+# 2026-27 catalogs; if a new catalog changes its layout, the build notes will show
+# footer text inside entries.
+FOOTER_HEIGHT = 57              # footer begins at y = 740 on a 792-point page
+FIRST_PAGE_HEADING_HEIGHT = 85  # "Course Descriptions & Outcomes (alphabetical ...)"
 SECTION_END = "Administration, Faculty, & Staff Directory"
 
 
@@ -96,14 +101,44 @@ def course_section(lines):
     return lines[start:end]
 
 
+# Words that appear inside lines anywhere in the catalog (not split at a line end).
+# Used to decide whether a hyphen at the end of a line belongs to the word.
+VOCABULARY = set()
+WORD = re.compile(r"[A-Za-z][A-Za-z-]*[A-Za-z]")
+
+
+def learn_vocabulary(lines):
+    VOCABULARY.clear()
+    for line in lines:
+        words = WORD.findall(line)
+        if line.rstrip().endswith("-") and words:
+            words = words[:-1]
+        VOCABULARY.update(word.lower() for word in words)
+
+
+def join_hyphenated(first, second):
+    """Join "Wide-" + "Area..." or "profes-" + "sional...", using the catalog's own words."""
+    head = re.search(r"([A-Za-z-]*[A-Za-z])-$", first).group(1)
+    tail = re.match(r"([A-Za-z][A-Za-z-]*)", second)
+    tail = tail.group(1) if tail else ""
+    hyphenated = f"{head}-{tail}".lower()
+    joined = f"{head}{tail}".lower()
+    keep_hyphen = second[:1].isupper()           # Wide-Area, MN-DOT
+    if hyphenated in VOCABULARY and joined not in VOCABULARY:
+        keep_hyphen = True                       # point-to-point
+    elif joined in VOCABULARY and hyphenated not in VOCABULARY:
+        keep_hyphen = False                      # PowerPoint, QuickBooks
+    return first + second if keep_hyphen else first[:-1] + second
+
+
 def join_wrapped(parts):
     """Join PDF-wrapped lines into one string, rejoining words hyphenated at a line end."""
     text = ""
     for part in (p.strip() for p in parts):
         if not part:
             continue
-        if re.search(r"[A-Za-z]-$", text) and re.match(r"[a-z]", part):
-            text = text[:-1] + part
+        if re.search(r"[A-Za-z]-$", text) and re.match(r"[A-Za-z]", part):
+            text = join_hyphenated(text, part)
         else:
             text = f"{text} {part}" if text else part
     return re.sub(r"\s+", " ", text).strip()
@@ -171,6 +206,7 @@ def parse_entry(code, title, body):
 
 def parse_catalog(text):
     lines = course_section(clean_lines(text))
+    learn_vocabulary(lines)
     courses = {}
     problems = []
     current = None
@@ -205,6 +241,9 @@ def parse_catalog(text):
     if current is not None and not current["done"]:
         finish(current)
     for entry in courses.values():
+        text = " ".join([entry["description"], *entry["outcomes"], entry["prerequisites"]])
+        if re.search(r"PLEASE NOTE|Community College Page|Course Descriptions? &|ions & Outcomes", text):
+            problems.append(f'{entry["code"]} contains page header or footer text; check the page layout settings.')
         if not entry["description"]:
             problems.append(f'{entry["code"]} has no description.')
         if not entry["outcomes"]:
@@ -226,7 +265,9 @@ def run(command):
 def pdf_to_text(pdf_path):
     """
     Extract the text column by column. The course pages have two columns, and
-    reading a whole page at once sometimes mixes lines from both.
+    reading a whole page at once sometimes mixes lines from both. "-raw" keeps the
+    hyphen at the end of a line, so join_wrapped() can tell "Wide-Area" (keep)
+    from "profes-sional" (join).
     """
     info = run(["pdfinfo", pdf_path])
     pages = int(re.search(r"^Pages:\s+(\d+)", info, re.M).group(1))
@@ -244,12 +285,18 @@ def pdf_to_text(pdf_path):
         raise CatalogError(f'No "{SECTION_START}" section was found.')
     last = next((page for page in range(first + 1, pages + 1)
                  if re.search(rf"^{re.escape(SECTION_END)}\s*$", page_text(page), re.M)), pages)
+    # Leave out the page footer ("PLEASE NOTE: All program plans are preliminary...",
+    # college name, page number), which starts about 52 points from the bottom, and the
+    # section heading at the top of the first course page. Both span the two columns,
+    # so cropping each column would otherwise cut them into pieces inside entries.
+    body_bottom = int(height - FOOTER_HEIGHT)
     chunks = [SECTION_START]
     for page in range(first, last + 1):
+        top = FIRST_PAGE_HEADING_HEIGHT if page == first else 0
         for x in (0, half):
             chunks.append(run([
-                "pdftotext", "-f", str(page), "-l", str(page), "-r", "72",
-                "-x", str(x), "-y", "0", "-W", str(int(width) - half if x else half), "-H", str(int(height)),
+                "pdftotext", "-raw", "-f", str(page), "-l", str(page), "-r", "72",
+                "-x", str(x), "-y", str(top), "-W", str(int(width) - half if x else half), "-H", str(body_bottom - top),
                 pdf_path, "-"
             ]))
     return "\n".join(chunks)
