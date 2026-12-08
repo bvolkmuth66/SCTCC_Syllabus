@@ -1195,6 +1195,48 @@ body[data-mode="instructor"] .student-only {
   margin: 0;
 }
 
+/* ---------- College catalog comparison (editor only) ---------- */
+
+.catalog-check {
+  margin: 0.4rem 0 0.8rem;
+}
+
+/* Long outcomes wrap under their label instead of squeezing a two-column grid. */
+.catalog-results {
+  grid-template-columns: 1fr;
+}
+
+.catalog-results dd {
+  margin: 0 0 0.6rem;
+}
+
+.catalog-status {
+  font-weight: 700;
+}
+
+/* Words carry the status; the marks only repeat it. */
+.catalog-match::before { content: "✓ "; content: "✓ " / ""; }
+.catalog-differs::before { content: "! "; content: "! " / ""; }
+
+.catalog-differs {
+  color: #8a3d00; /* 7.0:1 on white */
+}
+
+.catalog-text {
+  margin-top: 0.3rem;
+}
+
+.catalog-text > summary {
+  cursor: pointer;
+  color: var(--sctcc-primary);
+  text-decoration: underline;
+}
+
+.catalog-text p,
+.catalog-text ul {
+  max-width: 75ch;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 40rem) {

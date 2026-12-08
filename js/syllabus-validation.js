@@ -22,7 +22,7 @@ window.SCTCC = window.SCTCC || {};
     [/^instructor\./, "editor-instructor"],
     [/^course\.(credits|modality|modalityNote|meetingPattern|location|startDate|endDate|dropDate|withdrawalDate|prerequisites|corequisites)/, "editor-schedule"],
     [/^course\.courseLogin/, "editor-first-week"],
-    [/^course\.(description|outcomes|mnTransferGoal)/, "editor-description"],
+    [/^course\.(description|outcomes|mnTransferGoal|catalogId)/, "editor-description"],
     [/^materials\./, "editor-materials"],
     [/^policies\./, "editor-policies"],
     [/^vendors\./, "editor-vendors"],
@@ -292,6 +292,42 @@ window.SCTCC = window.SCTCC || {};
   }
 
   /*
+   * Compare the description, outcomes, and credits with the college catalog.
+   * Differences are warnings only: the catalog can contain errors, and the
+   * instructor's text is never changed here.
+   */
+  function checkCatalog(data, catalogIndex, warnings, notices) {
+    if (!SCTCC.catalog) return;
+    const status = SCTCC.catalog.status(data.course, catalogIndex);
+    if (status.state === "unavailable" || status.state === "no-course") return;
+    const label = status.entry.label;
+    if (status.expectedId && !status.expectedAvailable && !status.chosen) {
+      notices.push(finding(`The ${status.expectedId.replace("-", "–")} catalog isn’t in the builder yet, so the description and outcomes were compared with the ${label}.`, "course.catalogId"));
+    }
+    if (status.state === "loading" || status.state === "load-error") {
+      notices.push(finding(`The ${label} was not available, so the description and outcomes were not compared with it.`, "course.catalogId"));
+      return;
+    }
+    if (status.state === "not-found") {
+      notices.push(finding(`${status.code} is not in the ${label}, so the description and outcomes were not compared. Check them against the official SCTCC Course Outline.`, "course.number"));
+      return;
+    }
+    const result = status.result;
+    if (result.description === "differs") {
+      warnings.push(finding(`Course description differs from the ${label}. Review it; keep yours if the catalog is wrong.`, "course.description"));
+    }
+    if (result.outcomes.status === "differs") {
+      const parts = [];
+      if (result.outcomes.missing.length) parts.push(`${result.outcomes.missing.length} catalog outcome${result.outcomes.missing.length === 1 ? " is" : "s are"} not in your list`);
+      if (result.outcomes.extra.length) parts.push(`${result.outcomes.extra.length} of yours ${result.outcomes.extra.length === 1 ? "is" : "are"} not in the catalog`);
+      warnings.push(finding(`Student learning outcomes differ from the ${label}: ${parts.join(", and ")}. Review them; keep yours if the catalog is wrong.`, "course.outcomes"));
+    }
+    if (result.credits.status === "differs") {
+      warnings.push(finding(`Credits differ from the ${label} (${SCTCC.catalog.describeCredits(result.credits.catalog, "Other")}).`, "course.credits.total"));
+    }
+  }
+
+  /*
    * Run every check.
    * input: { data, content, previewRoot, config }
    * Returns { errors[], warnings[], notices[] }.
@@ -326,6 +362,7 @@ window.SCTCC = window.SCTCC || {};
     checkContent(content, data, errors, warnings, notices);
     checkInstructorExtras(data, errors, warnings, notices);
     checkCollegeDates(data, content.academicCalendar, warnings, notices);
+    checkCatalog(data, content.catalogIndex, warnings, notices);
 
     if (input.config && input.config.logo && input.config.logo.isPlaceholder) {
       notices.push(finding("The college logo is still a placeholder in this trial version of the builder."));

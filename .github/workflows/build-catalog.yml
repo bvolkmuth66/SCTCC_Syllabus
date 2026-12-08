@@ -1,0 +1,65 @@
+# Builds content/catalog-YYYY-YY.json from the college catalog PDFs listed in
+# content/catalog-index.json, so the builder can compare a syllabus's description,
+# outcomes, and credits with the catalog.
+#
+# To add a new catalog year (about once a year, when the college publishes it):
+#   1. In a new branch, edit content/catalog-index.json: add the new catalog
+#      (id, label, firstTerm, file, sourceUrl = the PDF link from sctcc.edu/catalog)
+#      and remove the oldest one, so two remain.
+#   2. Push the branch. This workflow downloads the PDFs, writes the catalog files,
+#      and commits them to the same branch.
+#   3. Open a pull request, look over the build notes in the run summary, and merge.
+# You can also rebuild by hand: Actions → Build catalog files → Run workflow (choose your branch).
+name: Build catalog files
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "content/catalog-index.json"
+      - "scripts/build-catalog.py"
+      - ".github/workflows/build-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-catalog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Build catalog files
+        run: |
+          python3 scripts/build-catalog.py | tee build-notes.txt
+          {
+            echo "## Catalog build"
+            echo
+            echo '```'
+            cat build-notes.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit changed catalog files
+        if: github.ref != 'refs/heads/main'
+        run: |
+          git add content/catalog-*.json
+          if git diff --cached --quiet; then
+            echo "Catalog files are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build catalog files from the college catalog PDFs"
+          git push
+      - name: On main, report instead of committing
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if ! git diff --quiet -- content/catalog-*.json; then
+            echo "::warning::The catalog files on main are out of date. Run this workflow on a branch and merge the result."
+          fi

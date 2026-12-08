@@ -25,6 +25,7 @@ College-wide content (policies, support information, the footer) is **not** type
 - [Editing college content (for content owners)](#editing-college-content-for-content-owners)
 - [The content manifest](#the-content-manifest)
 - [College academic calendar (for Records & Registration)](#college-academic-calendar-for-records--registration)
+- [College catalog check](#college-catalog-check)
 - [Checks before printing](#checks-before-printing)
 - [Printing to PDF](#printing-to-pdf)
 - [Automatic content check on GitHub](#automatic-content-check-on-github)
@@ -68,6 +69,7 @@ SCTCC_Syllabus/
 │   ├── dom-helpers.js              Small shared helpers for building page elements
 │   ├── syllabus-data.js            Data model, import validation, date/time helpers
 │   ├── grading.js                  Grading totals, weight check, scale check, point ranges
+│   ├── catalog-check.js            Compares the description, outcomes, and credits with the college catalog
 │   ├── calendar-builder.js         Calendar generation, regeneration, shifting topics, CSV
 │   ├── syllabus-validation.js      Checks before printing (errors, warnings, notices)
 │   ├── print-check.js              Guided Save as PDF dialog and the findings list
@@ -89,6 +91,8 @@ SCTCC_Syllabus/
 │   ├── content-manifest.json       List of college sections and where they go
 │   ├── academic-calendar.json      College semester dates, finals, deadlines, no-class dates
 │   ├── grading-scale.json          College default grading scale (Academic Affairs)
+│   ├── catalog-index.json          The two college catalogs the builder compares with
+│   ├── catalog-YYYY-YY.json        Course descriptions, outcomes, and credits (built from the catalog PDF)
 │   ├── faq.html                    The instructor FAQs (questions and answers)
 │   └── *.html                      One file per college section (22 files; ai-policy.html is pending)
 ├── assets/
@@ -101,6 +105,7 @@ SCTCC_Syllabus/
 │   └── sample-course-data.js       Invented sample course ("Load sample course" button)
 ├── scripts/
 │   ├── check-content.mjs           Checks the content files (run by GitHub on every change)
+│   ├── build-catalog.py            Builds the catalog files from the college catalog PDFs
 │   ├── check-accessibility.mjs     axe-core page check and sample PDF (run by GitHub)
 │   └── check-pdf.py                Checks the sample PDF's tags, language, title, headings
 ├── docs/
@@ -108,7 +113,7 @@ SCTCC_Syllabus/
 ├── ACCESSIBILITY.md                Standards, owner (by title), review schedule
 ├── .github/
 │   ├── CODEOWNERS                  Who reviews changes to each file
-│   └── workflows/                  Content check, accessibility check, yearly review reminder
+│   └── workflows/                  Content check, accessibility check, catalog build, yearly review reminder
 ├── .nojekyll                       Serve files as-is on GitHub Pages
 └── README.md
 ```
@@ -353,6 +358,24 @@ In the PDF, the calendar table's column headings repeat at the top of each page,
 - It warns if the course begins before the semester starts or ends before final exam week ("must include final exam week").
 - *Course calendar* has **Add the college’s no-class dates**.
 
+## College catalog check
+
+The editor compares the instructor's course description, student learning outcomes, and credits with the college catalog, so outdated text is caught before it reaches students. It only reports: the instructor's text is never changed unless they choose **Use the catalog description** or **Use the catalog outcomes**, and both fields stay editable, because the catalog can contain errors too. Differences are **Please review** items; they never block Save as PDF.
+
+**Where the data comes from.** The college publishes its catalog only as PDF files on [sctcc.edu/catalog](https://www.sctcc.edu/catalog), and sctcc.edu does not allow other websites to read them, so the builder cannot read the catalog live. Instead, `scripts/build-catalog.py` reads each catalog PDF once (with `pdftotext`, column by column, because the course pages have two columns) and writes `content/catalog-YYYY-YY.json`: one entry per course with its title, description, outcomes, prerequisites, corequisites, and credits. The builder downloads a catalog file only when an instructor first needs it.
+
+**Which catalog.** `content/catalog-index.json` lists two catalogs: the current one and the one before it, because a course can stay on the earlier catalog for a semester. The builder picks the catalog for the syllabus's term (Fall 2026, Spring 2027, and Summer 2027 use 2026–27). The instructor can choose the other one under **Check against**; the choice is saved in the syllabus file as `course.catalogId`. If the term's catalog is not in the builder yet, it compares with the newest catalog and says so.
+
+**Adding a new catalog year** (about once a year, when the college posts the new catalog):
+
+1. Create a branch and edit `content/catalog-index.json`: add the new catalog (`id` such as `2027-28`, `label`, `firstTerm`, `file` such as `catalog-2027-28.json`, and `sourceUrl`, the PDF link from sctcc.edu/catalog), and remove the oldest, so two remain.
+2. Push the branch. The **Build catalog files** workflow downloads the PDFs, writes the catalog files, and commits them to the branch. Its run summary lists notes such as courses with no outcomes or no credit line in the catalog.
+3. Open a pull request, spot-check a few courses, and merge. Delete the old catalog file.
+
+To run the build yourself: `python3 scripts/build-catalog.py` (needs `pdftotext` from poppler-utils), or `--pdf 2026-27=catalog.pdf` for a downloaded PDF.
+
+**Known catalog gaps (2026–27 build).** A few catalog entries have no outcomes (for example DVRS 1320, LCOM 0001, SPEC 2850), and internships list variable credits; for these the builder says the catalog lists none and does not compare. Course text is compared ignoring capitals, spacing, punctuation, and hyphens split across PDF lines.
+
 ## Beta test feedback
 
 During the beta test, **Report a problem or idea** in the toolbar opens the Microsoft Form for feedback (SCTCC sign-in) in a new tab. Its address is `feedbackFormUrl` in `js/syllabus-config.js`; set it to `""` after the beta test and the button disappears. The end-of-round survey is sent to testers by email, not linked from the builder.
@@ -461,8 +484,8 @@ Change `contentVersion` and `lastUpdated` at the top when a set of changes is ap
 | Level | Effect | Examples |
 |---|---|---|
 | **Problems to fix before printing** | Save as PDF is stopped | Anything the syllabus still shows as "[… needed]" (course prefix, number, title, term, year, instructor name and email, office and hours, credits, modality, meeting days/times/room, begin/end/drop/withdraw dates, description, outcomes, prerequisites, attendance and late policies, required materials, grading categories and scale, where grades are posted, turnaround, calendar or schedule statement, and any optional section that is turned on but empty); an incomplete email address; end date not after begin date; drop date before the course begins; withdraw date not after the drop date or after the course ends; template placeholders left in your text (XXX, YOUR NAME, COURSE NAME, GIVE WITHDRAWAL DATE, LIST ASSIGNMENT, DATE & TIME…); grading errors (weights not 100% without the override, overlapping grades, bad percentages, missing or duplicate grade labels); a tool with no accessibility statement link and "This tool has no accessibility statement" not checked; a required college section that failed to load |
-| **Please review** | Printing allowed | Course starts before the semester or ends before final exam week; calendar rows outside the course dates; calendar with no topics; gaps in the grading scale; zero-point categories; weights published with the override; "Include my photo" on with no photo; a tool's web address that is not a full https:// address; an optional college section that failed to load |
-| **For your information** | Printing allowed | College dates not yet confirmed by Records & Registration; tools with no privacy policy link; unscheduled calendar rows outside the course dates (allowed as exceptions); "here" link text in college content (for content owners); placeholder logo |
+| **Please review** | Printing allowed | Course description, student learning outcomes, or credits differ from the college catalog (see [College catalog check](#college-catalog-check)); course starts before the semester or ends before final exam week; calendar rows outside the course dates; calendar with no topics; gaps in the grading scale; zero-point categories; weights published with the override; "Include my photo" on with no photo; a tool's web address that is not a full https:// address; an optional college section that failed to load |
+| **For your information** | Printing allowed | College dates not yet confirmed by Records & Registration; the course is not in the catalog, or the term's catalog is not in the builder yet; tools with no privacy policy link; unscheduled calendar rows outside the course dates (allowed as exceptions); "here" link text in college content (for content owners); placeholder logo |
 
 The browser's own Print command (Ctrl+P) cannot be stopped, but it still switches to the student view, and the problems stay listed in the editor.
 
