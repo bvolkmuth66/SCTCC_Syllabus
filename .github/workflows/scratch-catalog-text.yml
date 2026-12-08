@@ -19,8 +19,8 @@ jobs:
           pdftotext a.pdf scratch/2026-27.txt
           pdftotext b.pdf scratch/2025-26.txt
           pdftotext -layout a.pdf scratch/2026-27-layout.txt
-          ls -la a.pdf b.pdf scratch
+          cp a.pdf scratch/2026-27.pdf; cp b.pdf scratch/2025-26.pdf; ls -la scratch
           curl -sI -H "Origin: https://bvolkmuth66.github.io" "https://sctcc.edu/sites/default/files/uploads/doc/2026-08/Catalog_2026-27_access.pdf" > scratch/headers.txt || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add scratch && git commit -m "Scratch catalog text" && git push
+          git add scratch && git commit -m "Scratch catalog PDFs" && git push
