@@ -6,11 +6,11 @@ server: nginx
 strict-transport-security: max-age=300
 x-pantheon-styx-hostname: styx-us-a-cd74d5b85-kkw2n
 x-styx-req-id: 17342271-f327-11f1-bf14-9a4142a0550d
-date: Tue, 08 Dec 2026 17:01:08 GMT
-x-served-by: cache-chi-kmdw8640028-CHI
+date: Tue, 08 Dec 2026 17:04:03 GMT
+x-served-by: cache-chi-kmdw8640097-CHI
 x-cache: HIT
 x-cache-hits: 1
-x-timer: S1796749268.253575,VS0,VE11
+x-timer: S1796749444.747320,VS0,VE12
 age: 2
 accept-ranges: bytes
 via: 1.1 varnish
