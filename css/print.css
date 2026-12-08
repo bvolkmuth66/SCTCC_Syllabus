@@ -176,6 +176,11 @@ body.print-link-urls a.long-url::after {
   color: #000000;
 }
 
+button.missing-link {
+  text-decoration: none;
+  padding: 0 0.25rem;
+}
+
 .institutional-content {
   border-left-width: 2px;
 }

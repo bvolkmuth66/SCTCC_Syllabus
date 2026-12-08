@@ -29,6 +29,7 @@ College-wide content (policies, support information, the footer) is **not** type
 - [Course AI practices](#course-ai-practices)
 - [Checks before printing](#checks-before-printing)
 - [Printing to PDF](#printing-to-pdf)
+- [Automated tests](#automated-tests)
 - [Automatic content check on GitHub](#automatic-content-check-on-github)
 - [Branding: logo, colors, and font](#branding-logo-colors-and-font)
 - [Accessibility](#accessibility)
@@ -116,7 +117,7 @@ SCTCC_Syllabus/
 ├── ACCESSIBILITY.md                Standards, owner (by title), review schedule
 ├── .github/
 │   ├── CODEOWNERS                  Who reviews changes to each file
-│   └── workflows/                  Content check, accessibility check, catalog build, yearly review reminder
+│   └── workflows/                  Content check, accessibility check, builder tests, catalog build, yearly review reminder
 ├── .nojekyll                       Serve files as-is on GitHub Pages
 └── README.md
 ```
@@ -511,6 +512,18 @@ The browser's own Print command (Ctrl+P) cannot be stopped, but it still switche
 Print sizes: body text 11 pt, headings 11.5–20 pt, tables 10 pt, the calendar table 9.5 pt, and nothing (footer included) below 9 pt. Long web addresses in instructor text (over 60 characters, such as booking links) are shown as their site and first path part, for example `outlook.office.com/bookwithme/…`, and still link to the full address. Lines in instructor text that start with a bullet (•, -, *) or a number (1.) print as real lists.
 
 Use **Google Chrome or Microsoft Edge**. They create tagged PDFs that screen readers can read, keep links clickable, and support the syllabus's own page footer. Other browsers still produce a usable PDF but may omit the page footer or tagging.
+
+## Automated tests
+
+The **Test the builder** workflow runs on every pull request that changes the builder, and on every change to `main`. Run the same tests yourself from the repository folder:
+
+| Tests | What they check | Run |
+|---|---|---|
+| `tests/catalog-check.test.mjs` | Term → catalog year, choosing the earlier catalog, matching that ignores spacing and capitals, missing/extra outcomes, credit differences, and that the catalog files contain no page header or footer text | `node tests/catalog-check.test.mjs` (Node 18+, nothing to install) |
+| `tests/test_build_catalog.py` | The catalog parser on made-up catalog text: entry fields, page footers, credit-line variants, entries missing a credit line, and rejoining words split at line ends (professional, Wide-Area, point-to-point, Latin-American) | `python3 tests/test_build_catalog.py` |
+| `tests/test_builder_browser.py` | The builder in Chromium, the way an instructor uses it: the sample loads; the mission line is centered; "ITEC 1230" splits into prefix and number; Fill from the catalog on a blank syllabus and after edits; an unknown course; Update from the catalog after import; the catalog choice and the not-yet-published notice; catalog differences listed under Please review; AI practice wording; "[… needed]" markers that jump to their field (also from Student preview); the 4.1 withdrawal-date pointer. Console errors fail a test. | `python3 -m pip install playwright && python3 -m playwright install chromium`, then `python3 tests/test_builder_browser.py` (add words to run only matching tests, e.g. `catalog`) |
+
+When you add or change a feature, add a test for it in `tests/test_builder_browser.py` (copy one of the existing tests).
 
 ## Automatic content check on GitHub
 

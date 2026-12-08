@@ -413,6 +413,10 @@ window.SCTCC = window.SCTCC || {};
         rows: 5,
         hint: "Appears after the college’s first-week and administrative-withdrawal text. Sample: Please see me or send me an email with any attendance-related issues throughout the semester."
       }),
+      el("p", { class: "editor-note" },
+        "The withdrawal date in the college’s administrative-withdrawal text (4.1) comes from ",
+        el("strong", null, "Last day to withdraw"), " under Credits, modality, dates, and requisites. ",
+        el("button", { type: "button", class: "btn btn-small", "data-go-path": "course.withdrawalDate" }, "Go to the withdrawal date")),
       field("textarea", "policies.lateWork", "Late policy", { hint: "Sample: Late work is not accepted." }),
       field("text", "policies.acceptedFileFormats", "Accepted file formats for D2L Assignments", {
         optionalLabel: true,

@@ -419,7 +419,7 @@ window.SCTCC = window.SCTCC || {};
    * With no value, data-default (if present) is used; otherwise the token is
    * marked as missing. Values are inserted with textContent, never as HTML.
    */
-  function applyFieldTokens(root, resolve, describeMissing) {
+  function applyFieldTokens(root, resolve, describeMissing, makeMarker) {
     root.querySelectorAll("span[data-field]").forEach((span) => {
       const field = span.getAttribute("data-field");
       const value = resolve(field, span.getAttribute("data-format"));
@@ -429,6 +429,10 @@ window.SCTCC = window.SCTCC || {};
         span.classList.remove("missing-value");
       } else if (fallback) {
         span.textContent = fallback;
+        span.classList.remove("missing-value");
+      } else if (makeMarker) {
+        /* A marker the instructor can click to go to the field. */
+        span.replaceChildren(makeMarker(field));
         span.classList.remove("missing-value");
       } else {
         span.textContent = `[${describeMissing(field)} needed]`;
