@@ -1062,6 +1062,7 @@
       .map((entry) => ({ id: entry.definition.id, title: entry.definition.title, text: entry.fragment.textContent })),
     academicCalendar: () => state.content.academicCalendar || null,
     catalogIndex: () => (state.content && state.content.catalogIndex) || null,
+    aiPractices: () => (state.content && state.content.aiPractices) || [],
     loadCatalogFile: (fileName) => SCTCC.contentLoader.loadJsonFile(fileName, config),
     collegeGradingScale,
     collegeGradingScaleLoaded: () => Boolean(state.content && state.content.gradingScale && state.content.gradingScale.length),
@@ -1105,6 +1106,7 @@
     SCTCC.editor.refreshCollegeDates();
     SCTCC.editor.refreshGrading(); /* the college grading scale has loaded */
     SCTCC.editor.refreshCatalog(); /* the catalog list has loaded */
+    SCTCC.editor.refreshAiPractices(); /* the course AI practices have loaded */
     document.body.classList.add("content-ready");
 
     announce(state.content.errors.length

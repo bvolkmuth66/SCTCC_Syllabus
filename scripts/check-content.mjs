@@ -269,6 +269,29 @@ async function checkCatalogs(file, text) {
   }
 }
 
+/* content/ai-practices.json: course AI practices faculty can start from. */
+function checkAiPractices(file, text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    report("error", file, 1, `Not valid JSON: ${error.message}`);
+    return;
+  }
+  const practices = data && Array.isArray(data.practices) ? data.practices : [];
+  if (!practices.length) report("error", file, 1, 'No "practices" list.');
+  const ids = new Set();
+  practices.forEach((practice, index) => {
+    const name = (practice && practice.name) || `Practice ${index + 1}`;
+    if (!practice || !/^[a-z0-9-]+$/.test(practice.id || "")) report("error", file, 1, `${name}: "id" must use lowercase letters, numbers, and hyphens.`);
+    else if (ids.has(practice.id)) report("error", file, 1, `${name}: id "${practice.id}" is used twice.`);
+    else ids.add(practice.id);
+    if (!practice || !String(practice.name || "").trim()) report("error", file, 1, `Practice ${index + 1}: no "name".`);
+    if (!practice || !String(practice.text || "").trim()) report("error", file, 1, `${name}: no "text".`);
+    if (practice && /https?:\/\//.test(practice.text || "")) report("warning", file, 1, `${name}: the text contains a web address; check that it belongs there.`);
+  });
+}
+
 async function checkManifest() {
   const file = join(CONTENT, "content-manifest.json");
   let manifest;
@@ -396,6 +419,11 @@ if (manifest) {
     const path = join(CONTENT, manifest.gradingScaleFile);
     if (await exists(path)) checkGradingScale(path, await readFile(path, "utf8"));
     else report("error", join(CONTENT, "content-manifest.json"), 1, `gradingScaleFile content/${manifest.gradingScaleFile} does not exist.`);
+  }
+  if (manifest.aiPracticesFile) {
+    const path = join(CONTENT, manifest.aiPracticesFile);
+    if (await exists(path)) checkAiPractices(path, await readFile(path, "utf8"));
+    else report("error", join(CONTENT, "content-manifest.json"), 1, `aiPracticesFile content/${manifest.aiPracticesFile} does not exist.`);
   }
   if (manifest.catalogIndexFile) {
     const path = join(CONTENT, manifest.catalogIndexFile);

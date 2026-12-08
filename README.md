@@ -26,6 +26,7 @@ College-wide content (policies, support information, the footer) is **not** type
 - [The content manifest](#the-content-manifest)
 - [College academic calendar (for Records & Registration)](#college-academic-calendar-for-records--registration)
 - [College catalog check](#college-catalog-check)
+- [Course AI practices](#course-ai-practices)
 - [Checks before printing](#checks-before-printing)
 - [Printing to PDF](#printing-to-pdf)
 - [Automatic content check on GitHub](#automatic-content-check-on-github)
@@ -92,6 +93,7 @@ SCTCC_Syllabus/
 │   ├── content-manifest.json       List of college sections and where they go
 │   ├── academic-calendar.json      College semester dates, finals, deadlines, no-class dates
 │   ├── grading-scale.json          College default grading scale (Academic Affairs)
+│   ├── ai-practices.json           College course AI practices faculty can start from
 │   ├── catalog-index.json          The two college catalogs the builder compares with
 │   ├── catalog-YYYY-YY.json        Course descriptions, outcomes, and credits (built from the catalog PDF)
 │   ├── faq.html                    The instructor FAQs (questions and answers)
@@ -378,6 +380,12 @@ The editor compares the instructor's course description, student learning outcom
 To run the build yourself: `python3 scripts/build-catalog.py` (needs `pdftotext` from poppler-utils), or `--pdf 2026-27=catalog.pdf` for a downloaded PDF.
 
 **Known catalog gaps (2026–27 build).** A few catalog entries have no outcomes (for example DVRS 1320, LCOM 0001, SPEC 2850), and internships list variable credits; for these the builder says the catalog lists none and does not compare. Course text is compared ignoring capitals, spacing, and punctuation. The catalog hyphenates words at line ends; the build rejoins them using the catalog's own words (so "profes-sional" becomes "professional" but "Wide-Area" and "Hyper-V" keep their hyphens). If a future catalog changes its page layout, the build notes report any entry that picked up page header or footer text; adjust `FOOTER_HEIGHT` and `FIRST_PAGE_HEADING_HEIGHT` in the script.
+
+## Course AI practices
+
+`content/ai-practices.json` holds the college's three course AI practices (Prohibited, Prescribed, Open). Faculty choose one under **Course policies → Artificial Intelligence (AI) Policy → Start from a college practice** and **Use this practice's wording**, which copies it into *Your course's AI rules* (they can then edit it; the builder asks before replacing text they wrote). Their rules appear in section 3.5 after the college AI statement, once that statement is added.
+
+Each practice has an `id` (keep it unchanged), a `name`, a one-line `summary` shown under the choice, and the `text`. Edit the wording in the file; the content check confirms each practice has an id, name, and text and warns if a web address appears in the text. Owner: Academic Affairs (to be confirmed).
 
 ## Beta test feedback
 
