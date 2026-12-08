@@ -222,6 +222,53 @@ function checkGradingScale(file, text) {
   if (!isRealDate(String(data.lastReviewed || ""))) report("warning", file, 1, '"lastReviewed" is not a date (YYYY-MM-DD).');
 }
 
+/*
+ * content/catalog-index.json and the catalog files it lists (built from the college
+ * catalog PDFs by scripts/build-catalog.py). The builder keeps two catalogs.
+ */
+async function checkCatalogs(file, text) {
+  let index;
+  try {
+    index = JSON.parse(text);
+  } catch (error) {
+    report("error", file, 1, `Not valid JSON: ${error.message}`);
+    return;
+  }
+  const catalogs = index && Array.isArray(index.catalogs) ? index.catalogs : [];
+  if (!catalogs.length) {
+    report("error", file, 1, 'No "catalogs" list.');
+    return;
+  }
+  if (catalogs.length > 2) report("warning", file, 1, `${catalogs.length} catalogs are listed; the builder is meant to keep the current catalog and the one before it.`);
+  for (const entry of catalogs) {
+    const name = entry && entry.id ? entry.id : "A catalog";
+    if (!entry || !/^\d{4}-\d{2}$/.test(entry.id || "")) report("error", file, 1, `${name}: "id" must look like 2026-27.`);
+    if (!entry || !entry.label) report("error", file, 1, `${name}: no "label".`);
+    if (!entry || !/^catalog-\d{4}-\d{2}\.json$/.test(entry.file || "")) {
+      report("error", file, 1, `${name}: "file" must look like catalog-2026-27.json.`);
+      continue;
+    }
+    if (!entry.sourceUrl) report("warning", file, 1, `${name}: no "sourceUrl" (the catalog PDF the course data comes from).`);
+    const path = join(CONTENT, entry.file);
+    if (!(await exists(path))) {
+      report("error", file, 1, `${name}: content/${entry.file} does not exist. The "Build catalog files" workflow writes it.`);
+      continue;
+    }
+    let data;
+    try {
+      data = JSON.parse(await readFile(path, "utf8"));
+    } catch (error) {
+      report("error", path, 1, `Not valid JSON: ${error.message}`);
+      continue;
+    }
+    const courses = data && data.courses && typeof data.courses === "object" ? Object.values(data.courses) : [];
+    if (courses.length < 100) report("error", path, 1, `Only ${courses.length} courses; the catalog may not have been read correctly.`);
+    if (data.id !== entry.id) report("error", path, 1, `"id" is ${data.id}, but catalog-index.json lists ${entry.id}.`);
+    const empty = courses.filter((course) => !course.description).length;
+    if (empty > courses.length / 10) report("warning", path, 1, `${empty} courses have no description; check the catalog build.`);
+  }
+}
+
 async function checkManifest() {
   const file = join(CONTENT, "content-manifest.json");
   let manifest;
@@ -349,6 +396,11 @@ if (manifest) {
     const path = join(CONTENT, manifest.gradingScaleFile);
     if (await exists(path)) checkGradingScale(path, await readFile(path, "utf8"));
     else report("error", join(CONTENT, "content-manifest.json"), 1, `gradingScaleFile content/${manifest.gradingScaleFile} does not exist.`);
+  }
+  if (manifest.catalogIndexFile) {
+    const path = join(CONTENT, manifest.catalogIndexFile);
+    if (await exists(path)) await checkCatalogs(path, await readFile(path, "utf8"));
+    else report("error", join(CONTENT, "content-manifest.json"), 1, `catalogIndexFile content/${manifest.catalogIndexFile} does not exist.`);
   }
 }
 if (CHECK_LINKS) await checkLinks();

@@ -301,12 +301,51 @@ window.SCTCC = window.SCTCC || {};
   }
 
   /*
+   * The list of college catalogs the builder checks against (content/catalog-index.json).
+   * Only the list is loaded here; each catalog file is loaded when it is first needed.
+   */
+  async function loadCatalogIndex(fileName, baseUrl) {
+    if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
+      return { index: null, problems: ["The manifest lists an invalid catalog list file name."] };
+    }
+    try {
+      const raw = JSON.parse(await fetchText(new URL(fileName, baseUrl)));
+      const catalogs = (raw && Array.isArray(raw.catalogs) ? raw.catalogs : []).filter((entry) =>
+        entry && /^\d{4}-\d{2}$/.test(entry.id) && typeof entry.label === "string"
+        && /^catalog-\d{4}-\d{2}\.json$/.test(entry.file || ""));
+      if (!catalogs.length) return { index: null, problems: [`${fileName} lists no usable catalogs.`] };
+      return {
+        index: { catalogs: catalogs.map((entry) => ({ id: entry.id, label: entry.label, file: entry.file, sourceUrl: entry.sourceUrl || "" })) },
+        problems: []
+      };
+    } catch (error) {
+      return {
+        index: null,
+        problems: [`${fileName}: ${error instanceof ContentLoadError ? error.message : "could not be read (check that it is valid JSON)."}`]
+      };
+    }
+  }
+
+  /* Load one JSON file from the content folder (used for catalog files). */
+  async function loadJsonFile(fileName, config) {
+    if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
+      throw new ContentLoadError("Invalid file name.");
+    }
+    const text = await fetchText(new URL(fileName, resolveBaseUrl(config)));
+    try {
+      return JSON.parse(text);
+    } catch (parseError) {
+      throw new ContentLoadError(`${fileName} is not valid JSON.`);
+    }
+  }
+
+  /*
    * Load the manifest and all fragments.
    * Never throws: problems are returned in `errors` so the page can show them
    * to instructors without exposing raw JavaScript errors to students.
    */
   async function loadContent(config) {
-    const outcome = { manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null };
+    const outcome = { manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null };
     try {
       const { manifest, problems } = await loadManifest(config);
       outcome.manifest = manifest;
@@ -334,6 +373,11 @@ window.SCTCC = window.SCTCC || {};
       const grades = await loadGradingScale(outcome.manifest.gradingScaleFile, baseUrl);
       outcome.gradingScale = grades.scale;
       outcome.errors.push(...grades.problems);
+    }
+    if (outcome.manifest.catalogIndexFile) {
+      const catalogs = await loadCatalogIndex(outcome.manifest.catalogIndexFile, baseUrl);
+      outcome.catalogIndex = catalogs.index;
+      outcome.errors.push(...catalogs.problems);
     }
     return outcome;
   }
@@ -364,6 +408,7 @@ window.SCTCC = window.SCTCC || {};
 
   window.SCTCC.contentLoader = Object.freeze({
     loadContent,
+    loadJsonFile,
     validateAcademicCalendar,
     sanitizeFragmentHtml,
     applyFieldTokens

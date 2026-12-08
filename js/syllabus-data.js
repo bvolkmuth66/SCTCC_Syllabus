@@ -96,6 +96,7 @@ window.SCTCC = window.SCTCC || {};
         corequisites: "",
         description: "",
         outcomes: [],
+        catalogId: "",           /* catalog to compare with ("" = the one matching the term), e.g. "2025-26" */
         mnTransferGoal: ""
       },
       instructor: {

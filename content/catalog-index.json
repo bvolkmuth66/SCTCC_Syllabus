@@ -1,0 +1,20 @@
+{
+  "_comment": "Catalogs the builder checks course descriptions and outcomes against. Keep the current catalog and the one before it. To add a new year: add its entry first, remove the oldest, and the Build catalog files workflow writes the catalog file. Course data comes from the college catalog PDF at sourceUrl.",
+  "owner": "Academic Affairs (catalog); builder maintainer (this list)",
+  "catalogs": [
+    {
+      "id": "2026-27",
+      "label": "2026–27 Catalog",
+      "firstTerm": "Fall 2026",
+      "file": "catalog-2026-27.json",
+      "sourceUrl": "https://sctcc.edu/sites/default/files/uploads/doc/2026-08/Catalog_2026-27_access.pdf"
+    },
+    {
+      "id": "2025-26",
+      "label": "2025–26 Catalog",
+      "firstTerm": "Fall 2025",
+      "file": "catalog-2025-26.json",
+      "sourceUrl": "https://sctcc.edu/sites/default/files/uploads/doc/2025-07/SCTCC_Catalog%202025-26_access.pdf"
+    }
+  ]
+}

@@ -372,7 +372,13 @@ window.SCTCC = window.SCTCC || {};
 
   function descriptionGroup() {
     return group("editor-description", "Description and outcomes", [
-      note("Copy these from the official SCTCC Course Outline and eServices."),
+      note("Copy these from the official SCTCC Course Outline and eServices. The builder compares them with the college catalog, but you can always edit them: the catalog can contain errors too."),
+      field("select", "course.catalogId", "Check against", {
+        choices: [["", "The catalog for this syllabus’s term"]],
+        hint: "Choose the earlier catalog only if your course still follows it this semester.",
+        narrow: true
+      }),
+      el("div", { id: "catalog-check", class: "catalog-check" }),
       field("textarea", "course.description", "Course description", { rows: 5 }),
       field("lines", "course.outcomes", "Student learning outcomes", { rows: 6, hint: "One outcome per line. They are shown as a bulleted list under the heading Student Learning Outcomes." }),
       fieldset("Minnesota Transfer Curriculum", [
@@ -771,6 +777,150 @@ window.SCTCC = window.SCTCC || {};
     }
   }
 
+  /* ---------- College catalog comparison ---------- */
+
+  /* The "Check against" list: the catalog for the term, then each catalog by name. */
+  function refreshCatalogChoices() {
+    const select = root && root.querySelector("#f-course-catalogId");
+    if (!select) return;
+    const course = app.getData().course;
+    const index = app.catalogIndex();
+    const list = SCTCC.catalog.choices(index);
+    const target = SCTCC.catalog.resolve(Object.assign({}, course, { catalogId: "" }), index);
+    const autoText = target && course.term && String(course.year).trim()
+      ? `The catalog for ${course.term} ${course.year} (${target.entry.label})`
+      : "The catalog for this syllabus’s term";
+    const options = [["", autoText], ...list.map((entry) => [entry.id, entry.label])];
+    const saved = course.catalogId || "";
+    if (saved && !list.some((entry) => entry.id === saved)) options.push([saved, `${saved} Catalog (no longer in the builder)`]);
+    const signature = options.map((option) => option.join("=")).join("|");
+    if (select.getAttribute("data-signature") !== signature) {
+      select.replaceChildren(...options.map(([value, text]) => el("option", { value }, text)));
+      select.setAttribute("data-signature", signature);
+    }
+    select.value = saved;
+    select.disabled = !list.length;
+  }
+
+  function catalogButton(action, text, label) {
+    return actionButton(action, text, "btn-small", { "aria-label": label || null });
+  }
+
+  function refreshCatalog() {
+    const box = root && root.querySelector("#catalog-check");
+    if (!box) return;
+    refreshCatalogChoices();
+    const course = app.getData().course;
+    const index = app.catalogIndex();
+    const status = SCTCC.catalog.status(course, index);
+    /* The panel is rebuilt as the instructor types; keep open sections open. */
+    const openSections = new Set([...box.querySelectorAll("details[open] > summary")].map((summary) => summary.textContent));
+    const focusedAction = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-action") || document.activeElement.textContent : null;
+    box.textContent = "";
+
+    if (status.state === "unavailable") {
+      box.appendChild(note("The college catalog is not available in the builder right now, so the description and outcomes can’t be compared."));
+      return;
+    }
+    const label = status.entry.label;
+    const termNote = status.expectedId && !status.expectedAvailable && !status.chosen
+      ? el("p", { class: "editor-note" }, `The ${status.expectedId.replace("-", "–")} catalog isn’t in the builder yet, so this compares with the ${label}.`)
+      : null;
+    if (status.state === "no-course") {
+      box.appendChild(note(`Enter the course prefix and number under Course to compare with the ${label}.`));
+      return;
+    }
+    if (status.state === "loading") {
+      box.appendChild(note(`Loading the ${label}…`));
+      SCTCC.catalog.load(status.entry, app.loadCatalogFile).then(() => refreshCatalog());
+      return;
+    }
+    if (status.state === "load-error") {
+      box.appendChild(el("div", { class: "notice notice-warning" }, el("p", null, `The ${label} could not be loaded, so the description and outcomes can’t be compared right now.`)));
+      return;
+    }
+    if (status.state === "not-found") {
+      box.appendChild(el("div", { class: "notice notice-info" },
+        el("p", null, `${status.code} is not in the ${label}.`),
+        el("p", { class: "editor-note" }, "Check the course prefix and number, or use the official SCTCC Course Outline. A new course may not be in the catalog yet."),
+        termNote));
+      return;
+    }
+
+    const entry = status.catalogCourse;
+    const result = status.result;
+    const rows = [];
+    const statusText = {
+      match: "Matches the catalog.",
+      differs: "Differs from the catalog. Please review.",
+      empty: "Not entered yet.",
+      none: "The catalog lists none for this course."
+    };
+
+    /* Description */
+    rows.push(el("dt", null, "Course description"), el("dd", null,
+      el("span", { class: `catalog-status catalog-${result.description}` }, statusText[result.description]),
+      result.description === "differs" || result.description === "empty"
+        ? el("details", { class: "catalog-text" },
+          el("summary", null, "Show the catalog description"),
+          el("p", null, entry.description),
+          el("div", { class: "button-row" }, catalogButton("catalog-use-description", "Use the catalog description")))
+        : null));
+
+    /* Outcomes */
+    const outcomes = result.outcomes;
+    let outcomeDetail = null;
+    if (outcomes.status === "differs") {
+      outcomeDetail = [
+        outcomes.missing.length
+          ? [el("p", null, el("strong", null, `In the catalog but not in your list (${outcomes.missing.length}):`)),
+            el("ul", null, outcomes.missing.map((item) => el("li", null, item)))]
+          : null,
+        outcomes.extra.length
+          ? [el("p", null, el("strong", null, `In your list but not in the catalog (${outcomes.extra.length}):`)),
+            el("ul", null, outcomes.extra.map((item) => el("li", null, item)))]
+          : null
+      ];
+    }
+    rows.push(el("dt", null, "Student learning outcomes"), el("dd", null,
+      el("span", { class: `catalog-status catalog-${outcomes.status}` }, statusText[outcomes.status]),
+      outcomes.status === "differs" || outcomes.status === "empty"
+        ? el("details", { class: "catalog-text" },
+          el("summary", null, outcomes.status === "differs" ? "Show the differences and the catalog outcomes" : "Show the catalog outcomes"),
+          outcomeDetail,
+          el("p", null, el("strong", null, `Catalog outcomes (${entry.outcomes.length}):`)),
+          el("ul", null, entry.outcomes.map((item) => el("li", null, item))),
+          el("div", { class: "button-row" }, catalogButton("catalog-use-outcomes", "Use the catalog outcomes")))
+        : null));
+
+    /* Credits and prerequisites, for reference */
+    if (result.credits.status !== "none") {
+      rows.push(el("dt", null, "Credits"), el("dd", null,
+        el("span", { class: `catalog-status catalog-${result.credits.status}` },
+          result.credits.status === "differs" ? "Differ from the catalog. Please review." : statusText[result.credits.status]),
+        " ", `Catalog: ${SCTCC.catalog.describeCredits(entry.credits, "Other")}. Enter credits under Credits, modality, dates, and requisites.`));
+    }
+    if (entry.prerequisites || entry.corequisites) {
+      rows.push(el("dt", null, "Requisites in the catalog"), el("dd", null,
+        entry.prerequisites ? el("p", null, `Prerequisites: ${entry.prerequisites}`) : null,
+        entry.corequisites ? el("p", null, `Corequisites: ${entry.corequisites}`) : null));
+    }
+
+    box.appendChild(el("div", { class: "notice notice-info" },
+      el("p", null, el("strong", null, `${status.code} ${entry.title}: compared with the ${label}`)),
+      termNote,
+      el("dl", { class: "vendor-details catalog-results" }, rows),
+      el("p", { class: "editor-note" }, "The catalog can contain errors. If your text is correct, keep it; differences are listed for review in Check before saving as PDF but do not stop you from saving.")));
+    box.querySelectorAll("details > summary").forEach((summary) => {
+      if (openSections.has(summary.textContent)) summary.parentElement.open = true;
+    });
+    if (focusedAction) {
+      const again = [...box.querySelectorAll("summary, button")].find((item) =>
+        (item.getAttribute("data-action") || item.textContent) === focusedAction);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
   function buildCalendar() {
     buildExcludedRows();
     buildCalendarRows(new Set());
@@ -991,6 +1141,7 @@ window.SCTCC = window.SCTCC || {};
       buildCalendar();
       refreshCollegeDates();
       refreshCalendarDates();
+      refreshCatalog();
       updatePhotoStatus();
     }
   }
@@ -1132,6 +1283,7 @@ window.SCTCC = window.SCTCC || {};
     }
     if (path.startsWith("grading.")) refreshGrading();
     if (/^course\.(term|year|startDate|endDate)$/.test(path)) refreshCollegeDates();
+    if (/^course\.(prefix|number|term|year|catalogId|description|outcomes|credits\.)/.test(path)) refreshCatalog();
     if (/^course\.(startDate|endDate)$/.test(path)) refreshCalendarDates();
     if (path === "calendar.meetingsPerWeek") util.setPath(data, path, Number(value) || 0);
     if (path.startsWith("calendar.entries.")) {
@@ -1492,6 +1644,26 @@ window.SCTCC = window.SCTCC || {};
         break;
       }
 
+      case "catalog-use-description":
+      case "catalog-use-outcomes": {
+        const status = SCTCC.catalog.status(data.course, app.catalogIndex());
+        if (status.state !== "ready") return;
+        const isDescription = action === "catalog-use-description";
+        const path = isDescription ? "course.description" : "course.outcomes";
+        const current = isDescription ? String(data.course.description || "").trim() : (data.course.outcomes || []).filter((item) => String(item).trim()).length;
+        if (current && !window.confirm(isDescription
+          ? `Replace your course description with the ${status.entry.label} wording? You can still edit it afterward.`
+          : `Replace your student learning outcomes with the ${status.entry.label} outcomes? You can still edit them afterward.`)) return;
+        if (isDescription) data.course.description = status.catalogCourse.description;
+        else data.course.outcomes = status.catalogCourse.outcomes.slice();
+        populate(root.querySelector("#editor-description"));
+        refreshCatalog();
+        app.dataChanged();
+        focusField(path);
+        announce(isDescription ? `Used the ${status.entry.label} course description. You can edit it.` : `Used the ${status.entry.label} outcomes. You can edit them.`);
+        break;
+      }
+
       case "fill-college-dates": {
         const term = currentTerm();
         if (!term) return;
@@ -1788,6 +1960,7 @@ window.SCTCC = window.SCTCC || {};
     showMessages,
     focusField,
     refreshCollegeDates,
+    refreshCatalog: () => refreshCatalog(),
     refreshGrading,
     /* After the calendar workspace changes the calendar. */
     refreshCalendar() {
