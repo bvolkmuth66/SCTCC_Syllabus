@@ -298,6 +298,7 @@ body[data-mode="instructor"] .student-only {
 
 .mission {
   font-size: 1.05rem;
+  text-align: center;
 }
 
 /* ---------- Checkbox rows ---------- */
