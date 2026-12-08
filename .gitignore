@@ -1,2 +1,5 @@
 node_modules/
 reports/
+
+# Python caches (from running the catalog build or tests)
+__pycache__/
