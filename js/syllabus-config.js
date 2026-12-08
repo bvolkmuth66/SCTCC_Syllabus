@@ -54,7 +54,10 @@ window.SCTCC.config = Object.freeze({
 
   /*
    * College Content Editor (content-editor.html): who receives the changes that content
-   * owners send. The editor opens an email to this address.
+   * owners send. The editor opens an email to this address. During testing every change
+   * (wording, important dates, course AI practices) goes through this reviewer. Once the
+   * live hosting is decided, Academic Affairs is to publish directly; that needs a sign-in
+   * and a place to save, which this static site does not have yet.
    */
   contentReviewer: {
     name: "Brian Volkmuth",

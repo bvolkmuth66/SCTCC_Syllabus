@@ -110,6 +110,30 @@ code { background: var(--soft); padding: 0 0.25em; border-radius: 0.2rem; font-s
 .ce-reviewer summary { cursor: pointer; font-weight: 700; }
 .ce-reviewer textarea { max-width: none; font-family: Consolas, "Courier New", monospace; font-size: 0.9rem; }
 
+/* Dates and lists forms */
+.cd-form { max-width: 60rem; }
+.cd-form .ce-field { margin: 0.5rem 0; }
+.cd-term { border: 1px solid var(--border); border-radius: 0.4rem; padding: 0.75rem 1rem 1rem; margin: 1rem 0; }
+.cd-term legend { font-weight: 700; font-size: 1.1rem; color: var(--sctcc-primary); padding: 0 0.3rem; }
+.cd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.25rem 1.25rem; }
+.cd-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.cd-row .ce-field { margin: 0; }
+.cd-confirm { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.25rem 0 0.5rem; }
+.cd-confirm input { width: 1.25rem; height: 1.25rem; margin-top: 0.15rem; flex: none; }
+.cd-confirm label { margin: 0; }
+.cd-hint { color: var(--muted); margin: 0.25rem 0; font-size: 0.95rem; }
+input[type="date"] { font: inherit; padding: 0.4rem 0.5rem; border: 2px solid var(--border-strong); border-radius: 0.3rem; background: #fff; max-width: 14rem; }
+.cd-days { border-collapse: collapse; margin-top: 0.75rem; width: 100%; max-width: 48rem; }
+.cd-days caption { text-align: left; font-weight: 700; margin-bottom: 0.3rem; }
+.cd-days th, .cd-days td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.cd-days td input[type="text"] { max-width: none; }
+.cd-add-term { border: 1px dashed var(--border-strong); border-radius: 0.4rem; padding: 0.75rem 1rem; }
+.cd-add-term legend { font-weight: 700; }
+.cd-add-term input[type="text"] { max-width: 7rem; }
+button.ce-quiet-small { border-color: var(--border-strong); color: var(--text); }
+.cd-change-list { margin: 0; padding-left: 1.25rem; }
+[data-target-highlight] { outline: 3px solid var(--focus-color); }
+
 @media (max-width: 60rem) {
   .ce-columns { grid-template-columns: 1fr; }
   .ce-sender { grid-template-columns: 1fr; }

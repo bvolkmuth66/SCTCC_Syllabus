@@ -89,6 +89,7 @@ SCTCC_Syllabus/
 │   ├── faq-link.js                 Opens the FAQs in their own window from any FAQs link
 │   ├── content-text.js             Plain text <-> college content HTML (the editor's rules and checks)
 │   ├── content-editor.js           The College Content Editor page
+│   ├── content-data-editor.js      Its forms for important dates and course AI practices
 │   └── syllabus.js                 Builds the syllabus, unsaved-changes tracking, Save as PDF
 ├── content/
 │   ├── content-manifest.json       List of college sections and where they go
@@ -417,6 +418,17 @@ Open **[content-editor.html](https://bvolkmuth66.github.io/SCTCC_Syllabus/conten
 Nothing on that page changes the live syllabus. **For the reviewer:** open the same page, expand **For the reviewer**, paste the whole emailed change, and choose **Open this change**. It loads with its changes shown and checked; edit it if needed, then **Download the updated file** (the header keeps the owner and source, with LAST-REVIEWED set to today and an EDITED line naming the sender) and upload it to `content/` on GitHub as a pull request, or send the email to Claude to make the pull request. A section marked `"pending"` (the AI policy) also needs `"pending": true` removed from the manifest.
 
 The plain text converts back to exactly the same HTML for every current college file (tested), so a section opened and sent without changes produces an identical file.
+
+### Important dates and course AI practices (Academic Affairs)
+
+The same page has two more choices in step 1, owned by Academic Affairs (one person maintains both, along with the college statements):
+
+- **Important dates (academic calendar)** edits `content/academic-calendar.json`, which fills in every syllabus's term dates, drop and withdraw deadlines, and no-class days. Each term has date pickers for the first and last day, final exam week, and the drop and withdraw deadlines; a table of no-class days (add, remove, describe); and a **Confirmed** box to tick once the term is checked against the official academic calendar. **Add a term** adds the next semester. Checks catch missing dates, a last day before the first, dates outside the term, withdraw before drop, a no-class day without a description, and a date listed twice; each check is a button that jumps to its field.
+- **Course AI practices** edits `content/ai-practices.json`: the name, one-line summary, and wording of each practice faculty can start their course AI statement from.
+
+Step 3 lists every change in plain words (for example "Fall 2027, Last day to drop: (blank) → Sep 4, 2027"), and sending works the same way as for wording: the email carries the change list and the data. The reviewer opens it the same way and downloads the updated `.json` file, with `lastReviewed` set to today and `lastEditedBy` naming the sender; the file keeps its layout, so the pull request shows only what changed.
+
+**Publishing.** During testing, changes go through the reviewer. When the live hosting is decided, the plan is for Academic Affairs to publish directly; see the note at `contentReviewer` in `js/syllabus-config.js`.
 
 ### Editing directly on GitHub
 

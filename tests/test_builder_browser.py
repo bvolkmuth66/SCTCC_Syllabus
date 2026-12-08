@@ -268,6 +268,123 @@ def attendance_points_to_the_withdrawal_date(browser, base):
     p.close()
 
 
+# ---------- College Content Editor: dates and lists ----------
+
+class EditorPage(Page):
+    """The College Content Editor page (content-editor.html)."""
+
+    def __init__(self, browser, base):
+        self.page = browser.new_page(viewport={"width": 1300, "height": 950}, accept_downloads=True)
+        self.errors = []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.on("console", lambda message: message.type == "error" and self.errors.append(message.text))
+        self.page.on("dialog", lambda dialog: dialog.accept())
+        self.page.goto(f"{base}/content-editor.html")
+        self.page.wait_for_function("document.querySelectorAll('#ce-section option').length > 2", timeout=20000)
+
+    def choose(self, section_id):
+        self.page.select_option("#ce-section", section_id)
+        self.page.wait_for_selector("#ce-data fieldset", timeout=10000)
+
+    def checks_text(self):
+        self.page.wait_for_timeout(400)
+        return self.text("#ce-data-checks")
+
+
+@test
+def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
+    p = EditorPage(browser, base)
+    p.choose("academic-calendar")
+    assert p.page.is_hidden("#ce-text-area"), "dates use the form, not the text box"
+    p.page.wait_for_timeout(400)
+    assert "No changes yet" in p.text("#ce-diff-summary")
+
+    p.page.fill("#cd-Fall-2026-lastDayToDrop", "2026-09-04")
+    p.page.fill("#cd-Fall-2026-lastDayToWithdraw", "2026-09-01")
+    assert "withdraw must be after the last day to drop" in p.checks_text()
+    p.page.fill("#cd-Fall-2026-lastDayToWithdraw", "2026-11-06")
+
+    p.page.click("#cd-Fall-2026 [data-cd='add-day']")
+    assert p.page.evaluate("document.activeElement.id").startswith("cd-Fall-2026-nc-"), "focus moves to the new row"
+    assert "needs a date" in p.checks_text()
+    new_row = p.page.evaluate("document.activeElement.id").replace("-date", "")
+    p.page.fill(f"#{new_row}-date", "2026-10-16")
+    checks = p.checks_text()
+    assert "say what no-class date" in checks and "Oct 16, 2026 is listed twice" in checks, checks
+    p.page.fill(f"#{new_row}-date", "2026-10-02")
+    p.page.fill(f"#{new_row}-label", "Faculty Development Day - No Classes")
+    checks = p.checks_text()
+    assert "Fix before sending" not in checks, checks
+    p.page.click("#cd-Fall-2026-verified")
+    p.page.wait_for_timeout(300)
+
+    changes = p.text("#ce-diff")
+    assert "Fall 2026, Last day to drop (full-semester courses): (blank) → Sep 4, 2026" in changes, changes
+    assert "added no-class date Oct 2, 2026 (Faculty Development Day - No Classes)" in changes, changes
+    assert "Fall 2026: marked Confirmed" in changes, changes
+
+    p.page.fill("#ce-name", "Pat Example")
+    p.page.fill("#ce-title", "Academic Affairs")
+    submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
+    assert "(content/academic-calendar.json)" in submission
+    assert "- Fall 2026: marked Confirmed" in submission
+    p.close()
+
+    reviewer = EditorPage(browser, base)
+    reviewer.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+    reviewer.page.fill("#ce-submission", submission)
+    reviewer.page.click("#ce-open-submission")
+    reviewer.page.wait_for_selector("#ce-download-file:not([hidden])", timeout=10000)
+    reviewer.page.wait_for_timeout(400)
+    assert "Fall 2026: marked Confirmed" in reviewer.text("#ce-diff")
+    with reviewer.page.expect_download() as info:
+        reviewer.page.click("#ce-download-file")
+    download = info.value
+    assert download.suggested_filename == "academic-calendar.json"
+    import json
+    data = json.loads(open(download.path(), encoding="utf-8").read())
+    fall = next(term for term in data["terms"] if term["term"] == "Fall" and term["year"] == "2026")
+    assert fall["lastDayToDrop"] == "2026-09-04" and fall["lastDayToWithdraw"] == "2026-11-06"
+    assert fall["verified"] is True
+    assert {"date": "2026-10-02", "label": "Faculty Development Day - No Classes"} in fall["noClassDates"]
+    assert [d["date"] for d in fall["noClassDates"]] == sorted(d["date"] for d in fall["noClassDates"]), "no-class dates are sorted"
+    assert data["lastEditedBy"].startswith("Pat Example, Academic Affairs")
+    assert data["owner"].startswith("Academic Affairs")
+    reviewer.close()
+
+
+@test
+def dates_editor_adds_a_term_and_catches_dates_outside_it(browser, base):
+    p = EditorPage(browser, base)
+    p.choose("academic-calendar")
+    p.page.select_option("#cd-new-term", "Fall")
+    p.page.fill("#cd-new-year", "2027")
+    p.page.click("[data-cd='add-term']")
+    assert p.page.evaluate("document.activeElement.id") == "cd-Fall-2027-startDate"
+    assert "Fall 2027: the first and last day of the term are needed." in p.checks_text()
+    p.page.fill("#cd-Fall-2027-startDate", "2027-08-23")
+    p.page.fill("#cd-Fall-2027-endDate", "2027-12-17")
+    p.page.fill("#cd-Fall-2027-finalsStart", "2027-12-20")
+    checks = p.checks_text()
+    assert "is outside the term" in checks, checks
+    p.page.click("#ce-data-checks button[data-target='cd-Fall-2027-finalsStart']")
+    assert p.page.evaluate("document.activeElement.id") == "cd-Fall-2027-finalsStart", "a check jumps to its field"
+    assert "Added Fall 2027" in p.text("#ce-diff")
+    p.close()
+
+
+@test
+def ai_practices_editor_lists_changes(browser, base):
+    p = EditorPage(browser, base)
+    p.choose("ai-practices")
+    p.page.fill("#ai-open-text", "")
+    assert "Practice 3: Open needs its wording." in p.checks_text()
+    p.page.fill("#ai-open-text", "AI tools may be used for any assignment unless the instructions say otherwise. Cite them.")
+    p.page.wait_for_timeout(300)
+    assert "Practice 3: Open: wording changed" in p.text("#ce-diff")
+    p.close()
+
+
 # ---------- runner ----------
 
 def main(filters):

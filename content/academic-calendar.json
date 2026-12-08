@@ -1,11 +1,11 @@
 {
   "schemaVersion": "1.0",
   "title": "SCTCC Academic Calendar dates for syllabi",
-  "owner": "Records & Registration (to be confirmed)",
+  "owner": "Academic Affairs (to be confirmed)",
   "status": "published",
   "lastReviewed": "2026-11-25",
   "source": "https://sctcc.edu/student-stuff/academic/academic-calendar/20262027-academic-calendar",
-  "instructions": "Dates use yyyy-mm-dd. \"status\": \"sample\" = placeholder dates; \"published\" = copied from the published academic calendar but not yet confirmed by Records & Registration; \"official\" = confirmed. Set a term's \"verified\" to true once Records & Registration has confirmed it. The published calendar does not list add/drop/withdrawal deadlines (they vary by course and are shown in eServices), so lastDayToDrop and lastDayToWithdraw are left blank. No-class dates list only days without classes that fall between a term's startDate and endDate; labels are copied from the published calendar.",
+  "instructions": "Edit these in the College Content Editor (content-editor.html → Important dates). Dates use yyyy-mm-dd. \"status\": \"sample\" = placeholder dates; \"published\" = copied from the published academic calendar but not yet confirmed by Academic Affairs; \"official\" = confirmed. Set a term's \"verified\" to true once Academic Affairs has confirmed it. The published calendar does not list add/drop/withdrawal deadlines (they vary by course and are shown in eServices), so lastDayToDrop and lastDayToWithdraw are left blank. No-class dates list only days without classes that fall between a term's startDate and endDate; labels are copied from the published calendar.",
   "terms": [
     {
       "term": "Fall",
