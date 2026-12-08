@@ -218,12 +218,14 @@ window.SCTCC = window.SCTCC || {};
     analysis = null;
 
     SCTCC.editor.openImported(data, `Imported ${applied} item${applied === 1 ? "" : "s"} from “${fileName}.” Next steps:`, [
-      "Course: choose the new term and year.",
+      "Course: choose the new term and year. Fill from the catalog brings in the current description, outcomes, and credits.",
       "Credits, modality, dates, and requisites: click “Fill in these dates,” and update any dates in your course log-in text.",
       `Course calendar: add the college’s no-class dates and generate the calendar.${hasTopics ? " Your imported topics will be placed in order." : ""}`,
       "Grading: check the categories and the scale.",
       "Review each section in the preview, then Save your syllabus to your own folder or OneDrive."
     ]);
+    /* If the college catalog has different wording for this course, offer to update it. */
+    SCTCC.catalogFill.offerAfterImport();
   }
 
   /* ---------- Setup ---------- */

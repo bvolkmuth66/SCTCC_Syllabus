@@ -1095,6 +1095,7 @@
 
     state.contentPromise = SCTCC.contentLoader.loadContent(config);
     SCTCC.startScreen.init(app);
+    SCTCC.catalogFill.init(app);
     /* index.html?example opens the sample course directly (a link for demonstrations). */
     const openExample = new URLSearchParams(window.location.search).has("example");
     if (!openExample) SCTCC.startScreen.show();

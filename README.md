@@ -70,6 +70,7 @@ SCTCC_Syllabus/
 │   ├── syllabus-data.js            Data model, import validation, date/time helpers
 │   ├── grading.js                  Grading totals, weight check, scale check, point ranges
 │   ├── catalog-check.js            Compares the description, outcomes, and credits with the college catalog
+│   ├── catalog-fill.js             Fill from the catalog, and Update from the catalog? after import
 │   ├── calendar-builder.js         Calendar generation, regeneration, shifting topics, CSV
 │   ├── syllabus-validation.js      Checks before printing (errors, warnings, notices)
 │   ├── print-check.js              Guided Save as PDF dialog and the findings list
@@ -362,7 +363,9 @@ In the PDF, the calendar table's column headings repeat at the top of each page,
 
 The editor compares the instructor's course description, student learning outcomes, and credits with the college catalog, so outdated text is caught before it reaches students. It only reports: the instructor's text is never changed unless they choose **Use the catalog description** or **Use the catalog outcomes**, and both fields stay editable, because the catalog can contain errors too. Differences are **Please review** items; they never block Save as PDF.
 
-**Where the data comes from.** The college publishes its catalog only as PDF files on [sctcc.edu/catalog](https://www.sctcc.edu/catalog), and sctcc.edu does not allow other websites to read them, so the builder cannot read the catalog live. Instead, `scripts/build-catalog.py` reads each catalog PDF once (with `pdftotext`, column by column, because the course pages have two columns) and writes `content/catalog-YYYY-YY.json`: one entry per course with its title, description, outcomes, prerequisites, corequisites, and credits. The builder downloads a catalog file only when an instructor first needs it.
+**Where the data comes from.** The college publishes its catalog only as PDF files on [sctcc.edu/catalog](https://www.sctcc.edu/catalog), and sctcc.edu does not allow other websites to read them, so the builder cannot read the catalog live. Instead, `scripts/build-catalog.py` reads each catalog PDF once (with `pdftotext`, column by column because the course pages have two columns, leaving out the page footer and heading) and writes `content/catalog-YYYY-YY.json`: one entry per course with its title, description, outcomes, prerequisites, corequisites, and credits. The builder downloads a catalog file only when an instructor first needs it.
+
+**Fill from the catalog.** Under *Course*, **Fill from the catalog…** looks the course up and offers its title, credits, description, outcomes, prerequisites, corequisites (both as the catalog writes them), and MnTC goal area (read from "Meets MN Transfer Curriculum Goal Area …" in the description) in a review list. Empty fields start ticked and filled-in fields unticked; nothing changes until **Fill selected**. Typing "ITEC 1230" in the prefix box splits it into prefix and number. After **Import a previous syllabus**, the builder offers **Update from the catalog?** when the imported course information differs, with the differences ticked (imported text is usually from an earlier year); **Keep my imported text** leaves it alone. `js/catalog-fill.js`.
 
 **Which catalog.** `content/catalog-index.json` lists two catalogs: the current one and the one before it, because a course can stay on the earlier catalog for a semester. The builder picks the catalog for the syllabus's term (Fall 2026, Spring 2027, and Summer 2027 use 2026–27). The instructor can choose the other one under **Check against**; the choice is saved in the syllabus file as `course.catalogId`. If the term's catalog is not in the builder yet, it compares with the newest catalog and says so.
 
@@ -374,7 +377,7 @@ The editor compares the instructor's course description, student learning outcom
 
 To run the build yourself: `python3 scripts/build-catalog.py` (needs `pdftotext` from poppler-utils), or `--pdf 2026-27=catalog.pdf` for a downloaded PDF.
 
-**Known catalog gaps (2026–27 build).** A few catalog entries have no outcomes (for example DVRS 1320, LCOM 0001, SPEC 2850), and internships list variable credits; for these the builder says the catalog lists none and does not compare. Course text is compared ignoring capitals, spacing, punctuation, and hyphens split across PDF lines.
+**Known catalog gaps (2026–27 build).** A few catalog entries have no outcomes (for example DVRS 1320, LCOM 0001, SPEC 2850), and internships list variable credits; for these the builder says the catalog lists none and does not compare. Course text is compared ignoring capitals, spacing, and punctuation. The catalog hyphenates words at line ends; the build rejoins them using the catalog's own words (so "profes-sional" becomes "professional" but "Wide-Area" and "Hyper-V" keep their hyphens). If a future catalog changes its page layout, the build notes report any entry that picked up page header or footer text; adjust `FOOTER_HEIGHT` and `FIRST_PAGE_HEADING_HEIGHT` in the script.
 
 ## Beta test feedback
 

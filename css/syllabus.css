@@ -1237,6 +1237,25 @@ body[data-mode="instructor"] .student-only {
   max-width: 75ch;
 }
 
+/* Fill from the catalog: catalog value and the instructor's current value */
+.catalog-fill-values {
+  margin: 0.3rem 0 0 1.9rem;
+}
+
+.catalog-fill-value {
+  margin-top: 0.4rem;
+}
+
+.catalog-fill-value p,
+.catalog-fill-value ul {
+  margin: 0.15rem 0;
+  max-width: 75ch;
+}
+
+.catalog-fill-label {
+  font-weight: 700;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 40rem) {
