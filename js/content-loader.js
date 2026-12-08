@@ -326,6 +326,32 @@ window.SCTCC = window.SCTCC || {};
     }
   }
 
+  /*
+   * The course AI practices faculty can start from (content/ai-practices.json).
+   * Entries missing an id, name, or text are skipped and reported.
+   */
+  async function loadAiPractices(fileName, baseUrl) {
+    if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
+      return { practices: [], problems: ["The manifest lists an invalid AI practices file name."] };
+    }
+    try {
+      const raw = JSON.parse(await fetchText(new URL(fileName, baseUrl)));
+      const problems = [];
+      const practices = (raw && Array.isArray(raw.practices) ? raw.practices : []).filter((entry, index) => {
+        const ok = entry && /^[a-z0-9-]+$/.test(entry.id || "") && typeof entry.name === "string" && entry.name.trim()
+          && typeof entry.text === "string" && entry.text.trim();
+        if (!ok) problems.push(`${fileName}: practice ${index + 1} is missing its id, name, or text and was skipped.`);
+        return ok;
+      }).map((entry) => ({ id: entry.id, name: entry.name.trim(), summary: String(entry.summary || "").trim(), text: entry.text.trim() }));
+      return { practices, problems };
+    } catch (error) {
+      return {
+        practices: [],
+        problems: [`${fileName}: ${error instanceof ContentLoadError ? error.message : "could not be read (check that it is valid JSON)."}`]
+      };
+    }
+  }
+
   /* Load one JSON file from the content folder (used for catalog files). */
   async function loadJsonFile(fileName, config) {
     if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
@@ -345,7 +371,7 @@ window.SCTCC = window.SCTCC || {};
    * to instructors without exposing raw JavaScript errors to students.
    */
   async function loadContent(config) {
-    const outcome = { manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null };
+    const outcome = { manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [] };
     try {
       const { manifest, problems } = await loadManifest(config);
       outcome.manifest = manifest;
@@ -373,6 +399,11 @@ window.SCTCC = window.SCTCC || {};
       const grades = await loadGradingScale(outcome.manifest.gradingScaleFile, baseUrl);
       outcome.gradingScale = grades.scale;
       outcome.errors.push(...grades.problems);
+    }
+    if (outcome.manifest.aiPracticesFile) {
+      const ai = await loadAiPractices(outcome.manifest.aiPracticesFile, baseUrl);
+      outcome.aiPractices = ai.practices;
+      outcome.errors.push(...ai.problems);
     }
     if (outcome.manifest.catalogIndexFile) {
       const catalogs = await loadCatalogIndex(outcome.manifest.catalogIndexFile, baseUrl);

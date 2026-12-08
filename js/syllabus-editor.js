@@ -433,6 +433,7 @@ window.SCTCC = window.SCTCC || {};
       ]),
       fieldset("Artificial Intelligence (AI) Policy", [
         note("A college AI statement is being written and will appear here automatically when it is added. Write your course’s own AI rules below; they appear after the college statement in section 3.5. Until the college statement is added, the section shows only your rules, and it is left out if you write none."),
+        el("div", { id: "ai-practices", class: "ai-practices" }),
         field("textarea", "policies.aiPolicy", "Your course’s AI rules", {
           rows: 5,
           optionalLabel: true,
@@ -777,6 +778,37 @@ window.SCTCC = window.SCTCC || {};
         el("p", null, el("strong", null, "Please check:")),
         el("ul", null, warnings.map((message) => el("li", null, message)))));
     }
+  }
+
+  /* ---------- Course AI practices ---------- */
+
+  /*
+   * The college's course AI practices (content/ai-practices.json): the instructor
+   * picks one as a starting point for "Your course’s AI rules" and can edit it.
+   */
+  function refreshAiPractices() {
+    const box = root && root.querySelector("#ai-practices");
+    if (!box) return;
+    const practices = app.aiPractices();
+    const chosen = box.querySelector("input[name='ai-practice']:checked");
+    const keep = chosen ? chosen.value : "";
+    box.textContent = "";
+    if (!practices.length) return;
+    box.appendChild(el("fieldset", { class: "field-group ai-practice-choices" },
+      el("legend", null, "Start from a college practice"),
+      el("p", { class: "field-hint", id: "ai-practice-hint" }, "Choose the practice that fits your course, then use its wording. You can edit it afterward to name the assignments or tools it applies to."),
+      practices.map((practice) => {
+        const id = `ai-practice-${practice.id}`;
+        return el("div", { class: "ai-practice" },
+          el("div", { class: "field-toggle" },
+            el("input", { type: "radio", name: "ai-practice", id, value: practice.id, checked: practice.id === keep, "aria-describedby": `${id}-summary` }),
+            el("label", { for: id }, practice.name)),
+          el("p", { id: `${id}-summary`, class: "field-hint" }, practice.summary || null),
+          el("details", { class: "catalog-text" },
+            el("summary", null, `Read ${practice.name}`),
+            el("p", null, practice.text)));
+      }),
+      el("div", { class: "button-row" }, actionButton("use-ai-practice", "Use this practice’s wording", "btn-small", { "aria-describedby": "ai-practice-hint" }))));
   }
 
   /* ---------- College catalog comparison ---------- */
@@ -1145,6 +1177,7 @@ window.SCTCC = window.SCTCC || {};
       refreshCollegeDates();
       refreshCalendarDates();
       refreshCatalog();
+      refreshAiPractices();
       updatePhotoStatus();
     }
   }
@@ -1659,6 +1692,26 @@ window.SCTCC = window.SCTCC || {};
         break;
       }
 
+      case "use-ai-practice": {
+        const picked = root.querySelector("input[name='ai-practice']:checked");
+        const practice = picked && app.aiPractices().find((item) => item.id === picked.value);
+        if (!practice) {
+          announce("Choose a practice first.");
+          const first = root.querySelector("input[name='ai-practice']");
+          if (first) first.focus();
+          return;
+        }
+        if (String(data.policies.aiPolicy || "").trim()
+          && !window.confirm(`Replace your course’s AI rules with the ${practice.name} wording? You can still edit it afterward.`)) return;
+        data.policies.aiPolicy = practice.text;
+        const box = root.querySelector("#f-policies-aiPolicy");
+        if (box) box.value = practice.text;
+        app.dataChanged();
+        focusField("policies.aiPolicy");
+        announce(`Used the ${practice.name} wording in your course’s AI rules. You can edit it.`);
+        break;
+      }
+
       case "fill-from-catalog":
         SCTCC.catalogFill.open();
         break;
@@ -1980,6 +2033,7 @@ window.SCTCC = window.SCTCC || {};
     focusField,
     refreshCollegeDates,
     refreshCatalog: () => refreshCatalog(),
+    refreshAiPractices: () => refreshAiPractices(),
     refreshGrading,
     /* After the calendar workspace changes the calendar. */
     refreshCalendar() {
