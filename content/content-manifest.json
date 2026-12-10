@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.1",
   "institution": "St. Cloud Technical & Community College",
-  "contentVersion": "2026.11",
-  "lastUpdated": "2026-11-26",
+  "contentVersion": "2026.12.10",
+  "lastUpdated": "2026-12-10",
   "sourceDocument": "SCTCC Syllabus Template Sample, revised July 2026",
   "academicCalendarFile": "academic-calendar.json",
   "gradingScaleFile": "grading-scale.json",
@@ -55,13 +55,14 @@
       "id": "academic-calendar-links",
       "title": "Academic Calendar and eServices",
       "file": "academic-calendar-links.html",
-      "version": "2026.07",
+      "version": "2026.12.10",
       "placement": "general-information",
       "showTitle": false,
       "required": true,
       "defaultEnabled": true,
       "owner": "Records & Registration (to be confirmed)",
-      "instructorNote": "Your course must not begin before the official semester start date and must include final exam week."
+      "instructorNote": "Your course must not begin before the official semester start date and must include final exam week.",
+      "effectiveDate": "2026-12-10"
     },
     {
       "id": "first-week-attendance",
@@ -289,5 +290,16 @@
       "owner": "Marketing & Communications (to be confirmed)"
     }
   ],
-  "history": []
+  "history": [
+    {
+      "contentVersion": "2026.12.10",
+      "published": "2026-12-10",
+      "file": "academic-calendar-links.html",
+      "title": "Academic Calendar and eServices",
+      "version": "2026.12.10",
+      "effectiveDate": "2026-12-10",
+      "editedBy": "Brian Volkmuth, Developer",
+      "summary": "Added the missing verbage"
+    }
+  ]
 }
