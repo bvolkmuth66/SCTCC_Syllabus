@@ -788,12 +788,12 @@ window.SCTCC = window.SCTCC || {};
     if (byKey("college:academic-integrity").length) {
       const integrity = byKey("college:academic-integrity").flatMap((s) => s.blocks).map((b) => b.text || "").join(" ");
       if (/could involve/i.test(integrity)) {
-        propose("Course policies", "Include examples of academic dishonesty", "Yes (the college list, ending with a zero for a first instance and an F for a second)",
+        propose("College policies", "Include examples of academic dishonesty", "Yes (the college list, ending with a zero for a first instance and an F for a second)",
           (d) => { d.optionalSections.academicIntegrityExamples = true; });
       }
     }
     if (byKey("college:turnitin").length) {
-      propose("Course policies", "Include the Turnitin statement", "Yes (current college wording)", (d) => { d.optionalSections.turnitin = true; });
+      propose("College policies", "Include the Turnitin statement", "Yes (current college wording)", (d) => { d.optionalSections.turnitin = true; });
     }
 
     const environment = byKey("classEnvironment").flatMap((s) => s.blocks).filter((b) => b.type === "p" && clean(b.text));
@@ -812,7 +812,7 @@ window.SCTCC = window.SCTCC || {};
     const programText = blocksToText(ownBlocks(byKey("programDiversity").flatMap((s) => s.blocks)));
     const ownDiversity = blocksToText(ownBlocks(byKey("college:diversity-statement").flatMap((s) => s.blocks)));
     if (programText || ownDiversity) {
-      propose("Course policies", "Program Diversity Statement", programText || ownDiversity, (d) => {
+      propose("College policies", "Program Diversity Statement", programText || ownDiversity, (d) => {
         d.policies.programDiversity = programText || ownDiversity;
         d.optionalSections.programDiversity = true;
       }, {
@@ -826,7 +826,7 @@ window.SCTCC = window.SCTCC || {};
     /* ----- AI policy: the instructor's own rules (the college statement is added automatically) ----- */
     const aiText = blocksToText(ownBlocks(byKey("aiPolicy").flatMap((s) => s.blocks)));
     if (aiText) {
-      propose("Course policies", "Your course’s AI rules", aiText, (d) => { d.policies.aiPolicy = aiText; },
+      propose("College policies", "Your course’s AI rules", aiText, (d) => { d.policies.aiPolicy = aiText; },
         { note: "Shown in section 3.5, Artificial Intelligence (AI) Policy, after the college statement once it is added." });
     }
 

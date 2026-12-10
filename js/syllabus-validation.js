@@ -24,6 +24,7 @@ window.SCTCC = window.SCTCC || {};
     [/^course\.courseLogin/, "editor-first-week"],
     [/^course\.(description|outcomes|mnTransferGoal|catalogId)/, "editor-description"],
     [/^materials\./, "editor-materials"],
+    [/^policies\.(aiPolicy|programDiversity)/, "editor-college-policies"],
     [/^policies\./, "editor-policies"],
     [/^vendors\./, "editor-vendors"],
     [/^grading\./, "editor-grading"],
@@ -36,8 +37,8 @@ window.SCTCC = window.SCTCC || {};
     educationalPhilosophy: "instructor.philosophy",
     courseLogin: "course.courseLogin",
     mnTransferGoal: "course.mnTransferGoal",
-    turnitin: "policies.attendance",
-    academicIntegrityExamples: "policies.attendance",
+    turnitin: "policies.aiPolicy",
+    academicIntegrityExamples: "policies.aiPolicy",
     classEnvironment: "policies.classEnvironment",
     programDiversity: "policies.programDiversity",
     aiPolicy: "policies.aiPolicy",
@@ -221,7 +222,7 @@ window.SCTCC = window.SCTCC || {};
       const definition = entry.definition;
       if (entry.pending) {
         if (definition.instructorAddition === "aiPolicy" && !String(data.policies.aiPolicy || "").trim()) {
-          notices.push(finding(`The college “${definition.title}” statement is not written yet, so this section is left out of your syllabus. You can add your course’s own AI rules under Course policies.`, "policies.aiPolicy"));
+          notices.push(finding(`The college “${definition.title}” statement is not written yet, so this section is left out of your syllabus. You can add your course’s own AI rules under College policies.`, "policies.aiPolicy"));
         }
         return;
       }

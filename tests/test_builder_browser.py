@@ -639,6 +639,20 @@ def aasc_review_makes_a_word_document_with_tracked_changes(browser, base):
 
 
 @test
+def ai_rules_are_under_college_policies_right_after_the_college_policy(browser, base):
+    p = Page(browser, base)
+    p.page.click("[data-start='sample']")
+    p.page.wait_for_timeout(800)
+    heading = p.page.inner_text("#editor-college-policies > summary").strip()
+    assert heading.startswith("3 ") and "College policies" in heading, heading
+    assert p.page.locator("#editor-college-policies #ai-practices input[name='ai-practice']").count() == 3, "the course AI practices are offered"
+    assert p.page.locator("#editor-college-policies #f-policies-aiPolicy").count() == 1
+    assert p.page.locator("#editor-policies #f-policies-aiPolicy").count() == 0
+    assert p.page.inner_text("#editor-policies > summary").strip().startswith("4 ")
+    p.close()
+
+
+@test
 def confirmed_term_is_confirmed_in_the_builder(browser, base):
     folder, server, site = site_copy()
     try:
