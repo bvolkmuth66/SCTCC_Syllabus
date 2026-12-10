@@ -204,6 +204,9 @@ window.SCTCC = window.SCTCC || {};
       if (data.status === "official" && (data.terms || []).some((term) => !term.verified)) {
         problems.push({ level: "warning", message: "Status says the dates are confirmed, but not every term is ticked as Confirmed.", target: "cd-status" });
       }
+      if (data.status === "sample" && (data.terms || []).some((term) => term.verified)) {
+        problems.push({ level: "warning", message: "Status says these are sample dates, so syllabi treat every term as unconfirmed, even the ones ticked Confirmed. Change Status if the dates are real.", target: "cd-status" });
+      }
       return problems;
     },
 
@@ -247,9 +250,7 @@ window.SCTCC = window.SCTCC || {};
     },
 
     toFile(data, options) {
-      const out = clone(data);
-      out.lastReviewed = options.date;
-      if (options.editedBy) out.lastEditedBy = `${options.editedBy}, ${options.date}`;
+      const out = stamp(data, options);
       sortTerms(out.terms).forEach((term) => {
         term.year = String(term.year);
         term.noClassDates = (term.noClassDates || []).filter((item) => item.date).sort((a, b) => a.date.localeCompare(b.date))
@@ -258,6 +259,26 @@ window.SCTCC = window.SCTCC || {};
       return formatCalendarJson(out);
     }
   };
+
+  /*
+   * A copy of the data with the review details set: lastReviewed, lastEditedBy, and (when
+   * published) version and effectiveDate, placed together after lastReviewed.
+   */
+  function stamp(data, options) {
+    const source = clone(data);
+    source.lastReviewed = options.date;
+    if (options.editedBy) source.lastEditedBy = `${options.editedBy}, ${options.date}`;
+    if (options.version) source.version = options.version;
+    if (options.effectiveDate) source.effectiveDate = options.effectiveDate;
+    const placed = ["lastReviewed", "lastEditedBy", "version", "effectiveDate"];
+    const out = {};
+    Object.keys(source).forEach((key) => {
+      if (placed.includes(key) && key !== "lastReviewed") return;
+      out[key] = source[key];
+      if (key === "lastReviewed") placed.slice(1).forEach((name) => { if (source[name] !== undefined) out[name] = source[name]; });
+    });
+    return out;
+  }
 
   /* Keep the file's readable layout: one line per no-class date. */
   function formatCalendarJson(data) {
@@ -316,9 +337,7 @@ window.SCTCC = window.SCTCC || {};
     },
 
     toFile(data, options) {
-      const out = clone(data);
-      out.lastReviewed = options.date;
-      if (options.editedBy) out.lastEditedBy = `${options.editedBy}, ${options.date}`;
+      const out = stamp(data, options);
       out.practices = out.practices.map((practice) => ({
         id: practice.id, name: practice.name.trim(), summary: String(practice.summary || "").trim(), text: practice.text.trim()
       }));

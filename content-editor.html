@@ -107,6 +107,11 @@
           <label for="ce-title">Your title or office</label>
           <input type="text" id="ce-title" autocomplete="organization-title" required>
         </div>
+        <div class="ce-field">
+          <label for="ce-effective">Effective date</label>
+          <p class="cd-hint" id="ce-effective-hint">The first day this change should appear in syllabi. The reviewer publishes it on or after this date.</p>
+          <input type="date" id="ce-effective" required aria-describedby="ce-effective-hint">
+        </div>
         <div class="ce-field ce-field-wide">
           <label for="ce-reason">What changed, and why <span class="ce-optional">(optional)</span></label>
           <textarea id="ce-reason" rows="3"></textarea>
@@ -123,12 +128,17 @@
     <!-- Reviewer -->
     <details class="ce-reviewer" id="ce-reviewer">
       <summary>For the reviewer: open a change that was sent to you</summary>
-      <p>Paste the whole change from the email, from “SCTCC college content change” to “END OF CHANGE”, then choose <strong>Open this change</strong>. It opens above with its changes shown (wording, dates, or lists). Then download the updated file and upload it to the <code>content</code> folder on GitHub as a pull request.</p>
-      <label for="ce-submission">Change from the email</label>
+      <p>Open the <code>.txt</code> copy attached to the email, or paste the whole change from the email, from “SCTCC college content change” to “END OF CHANGE”, and choose <strong>Open this change</strong>. It opens above with its changes shown (wording, dates, or lists). Then download the two updated files, the section and <code>content-manifest.json</code>, and upload both to the <code>content</code> folder on GitHub in one pull request.</p>
+      <div class="ce-field">
+        <label for="ce-submission-file">Open the attached copy of the change (.txt)</label>
+        <input type="file" id="ce-submission-file" accept=".txt,text/plain">
+      </div>
+      <label for="ce-submission">Or paste the change from the email</label>
       <textarea id="ce-submission" rows="8"></textarea>
       <div class="ce-actions">
         <button type="button" id="ce-open-submission">Open this change</button>
-        <button type="button" id="ce-download-file" hidden>Download the updated file</button>
+        <button type="button" id="ce-download-file" hidden>Download the updated section file</button>
+        <button type="button" id="ce-download-manifest" hidden>Download the updated content-manifest.json</button>
       </div>
       <div id="ce-reviewer-result" class="ce-notice" role="status" hidden></div>
     </details>

@@ -9,6 +9,8 @@ on:
       - "index.html"
       - "calendar.html"
       - "faq.html"
+      - "content-editor.html"
+      - "scripts/check-content.mjs"
       - "css/**"
       - "js/**"
       - "content/**"

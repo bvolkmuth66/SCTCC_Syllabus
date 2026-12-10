@@ -337,6 +337,78 @@ async function checkManifest() {
   return manifest;
 }
 
+/* ---------- Versions, effective dates, and the change history ---------- */
+
+/*
+ * The College Content Editor gives the reviewer two files to upload together: the changed
+ * college file and content-manifest.json. Both record the new version, so a pull request
+ * that leaves the manifest out (or edits a file by hand without updating its version) fails.
+ */
+async function checkVersions(manifest) {
+  const file = join(CONTENT, "content-manifest.json");
+  const recorded = new Map(); /* content file -> { version, effectiveDate } in the manifest */
+
+  for (const section of manifest.sections) {
+    if (!section.file || !(await exists(join(CONTENT, section.file)))) continue;
+    const path = join(CONTENT, section.file);
+    const header = (/^\s*<!--([\s\S]*?)-->/.exec(await readFile(path, "utf8")) || [])[1] || "";
+    const fileVersion = (/^\s*VERSION:\s*(\S+)/m.exec(header) || [])[1] || "";
+    const fileEffective = (/^\s*EFFECTIVE:\s*(\S+)/m.exec(header) || [])[1] || "";
+    if (!section.version) {
+      report("warning", file, 1, `Section "${section.id}" has no "version".`);
+    } else if (fileVersion !== section.version) {
+      report("error", path, 1, `VERSION in this file is ${fileVersion || "missing"}, but content-manifest.json lists ${section.version} for "${section.id}". Upload the content-manifest.json the College Content Editor downloaded together with this file, or update both by hand.`);
+    }
+    if (section.effectiveDate !== undefined && !isRealDate(section.effectiveDate)) report("error", file, 1, `Section "${section.id}": effectiveDate "${section.effectiveDate}" should be a date like 2027-01-04.`);
+    if (fileEffective && fileEffective !== (section.effectiveDate || "")) report("error", path, 1, `EFFECTIVE in this file is ${fileEffective}, but content-manifest.json lists ${section.effectiveDate || "none"} for "${section.id}".`);
+    recorded.set(section.file, { version: section.version || "", effectiveDate: section.effectiveDate || "" });
+  }
+
+  const dataFiles = [manifest.academicCalendarFile, manifest.aiPracticesFile].filter(Boolean);
+  const dataVersions = manifest.dataVersions || {};
+  for (const name of dataFiles) {
+    const path = join(CONTENT, name);
+    if (!(await exists(path))) continue;
+    let data;
+    try { data = JSON.parse(await readFile(path, "utf8")); } catch { continue; } /* reported by the file's own check */
+    const entry = dataVersions[name];
+    if (!entry || !entry.version) {
+      report("warning", file, 1, `"dataVersions" has no version for ${name}.`);
+      continue;
+    }
+    if ((data.version || "") !== entry.version) {
+      report("error", path, 1, `"version" in this file is ${data.version || "missing"}, but content-manifest.json lists ${entry.version}. Upload the content-manifest.json the College Content Editor downloaded together with this file, or update both by hand.`);
+    }
+    if (entry.effectiveDate !== undefined && !isRealDate(entry.effectiveDate)) report("error", file, 1, `dataVersions ${name}: effectiveDate "${entry.effectiveDate}" should be a date like 2027-01-04.`);
+    if (data.effectiveDate && data.effectiveDate !== (entry.effectiveDate || "")) report("error", path, 1, `"effectiveDate" in this file is ${data.effectiveDate}, but content-manifest.json lists ${entry.effectiveDate || "none"}.`);
+    recorded.set(name, { version: entry.version, effectiveDate: entry.effectiveDate || "" });
+  }
+
+  if (manifest.history === undefined) return;
+  if (!Array.isArray(manifest.history)) {
+    report("error", file, 1, '"history" must be a list.');
+    return;
+  }
+  const newest = new Map();
+  manifest.history.forEach((entry, index) => {
+    const where = `history entry ${index + 1}${entry && entry.title ? ` (${entry.title})` : ""}`;
+    if (!entry || typeof entry !== "object") { report("error", file, 1, `${where} is not an object.`); return; }
+    if (!entry.contentVersion) report("error", file, 1, `${where}: no "contentVersion".`);
+    if (!isRealDate(entry.published)) report("error", file, 1, `${where}: "published" should be a date like 2026-12-10.`);
+    if (!isRealDate(entry.effectiveDate)) report("error", file, 1, `${where}: "effectiveDate" should be a date like 2027-01-04.`);
+    if (!entry.version) report("error", file, 1, `${where}: no "version".`);
+    if (!recorded.has(entry.file)) report("error", file, 1, `${where}: "${entry.file}" is not a college content file.`);
+    else if (!newest.has(entry.file)) newest.set(entry.file, entry);
+  });
+  newest.forEach((entry, name) => {
+    const current = recorded.get(name);
+    if (current.version !== entry.version) report("error", file, 1, `The newest history entry for ${name} is version ${entry.version}, but the file's version is ${current.version}.`);
+  });
+  if (manifest.history.length && manifest.history[0].contentVersion !== manifest.contentVersion) {
+    report("warning", file, 1, `contentVersion is ${manifest.contentVersion}, but the newest history entry says ${manifest.history[0].contentVersion}.`);
+  }
+}
+
 /* ---------- Instructor FAQs (content/faq.html) ---------- */
 
 /*
@@ -398,6 +470,7 @@ async function checkLinks() {
 
 const manifest = await checkManifest();
 if (manifest) {
+  await checkVersions(manifest);
   for (const section of manifest.sections) {
     const path = join(CONTENT, section.file || "");
     /* A pending section's file is a placeholder until the college text is written. */

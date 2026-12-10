@@ -11,6 +11,7 @@
  *   **bold**   *italic*   ***bold italic***
  *   [link text](https://www.sctcc.edu/page)
  *   {Withdrawal date}          an instructor fill-in, kept exactly as it was
+ *   \*  \{  \}  \[  \]  \\         a backslash shows the next character as itself
  *
  * Only the tags college content uses are produced: p, ul, ol, li, strong, em, a, and the
  * fill-in span. Everything is escaped, so typed < and & stay text.
@@ -28,6 +29,22 @@
   };
 
   const INDENT = "    ";
+  /* Characters that mean something in the plain text; a backslash before one shows it as itself. */
+  const ESCAPABLE = /[\\*{}[\]]/g;
+  /* Private-use characters stand in for escaped characters while a line is converted. */
+  const ESCAPE_BASE = 0xE000;
+  const LIST_MARKER = /^( *)(- |\* |• |(\d{1,2})[.)] )(.*)$/;
+
+  /* Plain text from a text node: special characters get a backslash. */
+  function escapeMarkers(text) {
+    return text.replace(ESCAPABLE, (character) => `\\${character}`);
+  }
+
+  /*
+   * A link in the plain text: [words](address). Words may hold [brackets]; the address may
+   * hold spaces (changed to %20) and one level of (parentheses), as many web addresses do.
+   */
+  const LINK_SOURCE = "\\[((?:[^\\[\\]]|\\[[^\\[\\]]*\\])+)\\]\\(((?:[^()\\n]|\\([^()\\n]*\\))*)\\)";
 
   function escapeHtml(text) {
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -68,7 +85,7 @@
       let out = "";
       node.childNodes.forEach((child) => {
         if (child.nodeType === Node.TEXT_NODE) {
-          out += child.nodeValue.replace(/\s+/g, " ");
+          out += escapeMarkers(child.nodeValue.replace(/\s+/g, " "));
           return;
         }
         if (child.nodeType !== Node.ELEMENT_NODE) return;
@@ -112,7 +129,9 @@
       else {
         classes[paragraphIndex] = node.getAttribute("class") || "";
         paragraphIndex += 1;
-        lines.push(inline(node).trim());
+        const line = inline(node).trim();
+        /* A paragraph that starts like a list item ("1. ", "- ") keeps a backslash so it stays a paragraph. */
+        lines.push(LIST_MARKER.test(line) ? `\\${line}` : line);
       }
     });
 
@@ -121,24 +140,55 @@
 
   /* ---------------- plain text -> HTML ---------------- */
 
-  /* Inline markers to HTML. Returns { html, problems }. */
+  /* Escaped characters (\*, \{ …) become private-use stand-ins, so no pattern below matches them. */
+  function hideEscapes(text) {
+    return text.replace(/\\([\\*{}[\]])/g, (match, character) => String.fromCharCode(ESCAPE_BASE + character.charCodeAt(0)));
+  }
+
+  function showEscapes(text) {
+    return text.replace(/[-]/g, (character) => String.fromCharCode(character.charCodeAt(0) - ESCAPE_BASE));
+  }
+
+  /*
+   * Inline markers to HTML. Bold and italic may hold each other (**bold *italic* bold**);
+   * a * with a space after it (5 * 3) or no partner stays a plain asterisk and gets a warning.
+   */
+  const INLINE_PATTERN = new RegExp([
+    "(\\{([^{}]+)\\})",
+    `(${LINK_SOURCE})`,
+    "(\\*\\*\\*(?![\\s*])([^*]*?[^\\s*])\\*\\*\\*)",
+    "(\\*\\*(?![\\s*])((?:[^*]|\\*[^*\\s][^*]*\\*)*?(?:[^\\s*]|\\*[^*\\s][^*]*\\*))\\*\\*)",
+    "(\\*(?![\\s*])((?:[^*]|\\*\\*[^*\\s][^*]*\\*\\*)*?(?:[^\\s*]|\\*\\*[^*\\s][^*]*\\*\\*))\\*)"
+  ].join("|"));
+
   function inlineToHtml(text, fields, problems, lineNumber) {
     let out = "";
     let rest = text;
-    const pattern = /(\{([^{}]+)\})|(\[([^\]]+)\]\(([^()\s]*)\))|(\*\*\*([^*]+)\*\*\*)|(\*\*([^*]+)\*\*)|(\*([^*]+)\*)/;
+    const plain = (value) => {
+      if (value.includes("*") && !problems.some((problem) => problem.line === lineNumber && problem.kind === "asterisk")) {
+        problems.push({ level: "warning", kind: "asterisk", line: lineNumber, message: "An asterisk (*) here has no partner, so it shows as a plain *. If you meant bold or italic, put a matching * right after the words (no space). To show * on purpose, type \\*." });
+      }
+      return escapeHtml(showEscapes(value));
+    };
     while (rest.length) {
-      const match = pattern.exec(rest);
-      if (!match) { out += escapeHtml(rest); break; }
-      out += escapeHtml(rest.slice(0, match.index));
+      const match = INLINE_PATTERN.exec(rest);
+      if (!match) { out += plain(rest); break; }
+      out += plain(rest.slice(0, match.index));
       if (match[1]) {
-        const field = fields.find((candidate) => candidate.label.toLowerCase() === match[2].trim().toLowerCase());
+        const label = showEscapes(match[2]).trim().toLowerCase();
+        const field = fields.find((candidate) => candidate.label.toLowerCase() === label);
         if (field) out += field.html;
         else {
-          problems.push({ level: "error", line: lineNumber, message: `“{${match[2]}}” is not one of this section’s fill-ins. Fill-ins can’t be added here; remove the curly brackets, or ask the reviewer.` });
-          out += escapeHtml(match[0]);
+          problems.push({ level: "error", line: lineNumber, message: `“{${showEscapes(match[2])}}” is not one of this section’s fill-ins. Fill-ins can’t be added here; remove the curly brackets, or ask the reviewer.` });
+          out += escapeHtml(showEscapes(match[0]));
         }
       } else if (match[3]) {
-        out += `<a href="${escapeAttr(match[5])}">${inlineToHtml(match[4], fields, problems, lineNumber)}</a>`;
+        let address = showEscapes(match[5]).trim();
+        if (/\s/.test(address)) {
+          problems.push({ level: "warning", line: lineNumber, message: `The web address for “${showEscapes(match[4]).trim()}” has spaces; they were changed to %20. Check that the link opens the right page.` });
+          address = address.replace(/\s+/g, "%20");
+        }
+        out += `<a href="${escapeAttr(address)}">${inlineToHtml(match[4].trim(), fields, problems, lineNumber)}</a>`;
       } else if (match[6]) {
         out += `<strong><em>${inlineToHtml(match[7], fields, problems, lineNumber)}</em></strong>`;
       } else if (match[8]) {
@@ -184,9 +234,12 @@
 
     String(text).replace(/\r\n?/g, "\n").split("\n").forEach((rawLine, index) => {
       const lineNumber = index + 1;
-      const line = rawLine.replace(/\t/g, INDENT).replace(/\s+$/, "");
+      /* Tabs count as four spaces; Word's "o" and "▪" sub-bullets become "- ". */
+      const line = rawLine.replace(/\t/g, INDENT).replace(/\s+$/, "").replace(/^( {2,})[o▪◦§] /, "$1- ");
       if (!line.trim()) { closeLists(0); return; }
-      const itemMatch = /^( *)(- |\* |• |(\d+)[.)] )(.*)$/.exec(line);
+      /* A backslash before a list marker ("\\1. ") keeps the line a paragraph. */
+      const escapedMarker = /^\s*\\(- |\* |• |\d{1,2}[.)] )/.test(line);
+      const itemMatch = escapedMarker ? null : LIST_MARKER.exec(hideEscapes(line));
       if (itemMatch) {
         /* Two or more leading spaces make a sub-item, one level under the item above it. */
         const indent = itemMatch[1].length;
@@ -201,7 +254,8 @@
       closeLists(0);
       const cls = classes[paragraphIndex];
       paragraphIndex += 1;
-      blocks.push(`<p${cls ? ` class="${escapeAttr(cls)}"` : ""}>${inlineToHtml(line.trim(), fields, problems, lineNumber)}</p>`);
+      const words = hideEscapes(escapedMarker ? line.trim().replace(/^\\(?=[-•\d])/, "") : line.trim());
+      blocks.push(`<p${cls ? ` class="${escapeAttr(cls)}"` : ""}>${inlineToHtml(words, fields, problems, lineNumber)}</p>`);
     });
     closeLists(0);
     return { html: blocks.join("\n"), problems };
@@ -217,6 +271,16 @@
         ? header.replace(/LAST-REVIEWED:\s*[^\n]*/, `LAST-REVIEWED: ${today}`)
         : header.replace(/-->$/, `  LAST-REVIEWED: ${today}\n-->`);
     }
+    if (header && options && options.version) {
+      header = /VERSION:\s*[^\n]*/.test(header)
+        ? header.replace(/VERSION:\s*[^\n]*/, `VERSION: ${options.version}`)
+        : header.replace(/(\n\s*LAST-REVIEWED:[^\n]*)/, `$1\n  VERSION: ${options.version}`);
+    }
+    if (header && options && options.effectiveDate) {
+      header = /EFFECTIVE:\s*[^\n]*/.test(header)
+        ? header.replace(/EFFECTIVE:\s*[^\n]*/, `EFFECTIVE: ${options.effectiveDate}`)
+        : header.replace(/(\n\s*VERSION:[^\n]*)/, `$1\n  EFFECTIVE: ${options.effectiveDate}`);
+    }
     if (header && options && options.editedBy) {
       const note = `EDITED: ${today} by ${options.editedBy} with the College Content Editor`;
       header = /\n\s*EDITED:[^\n]*/.test(header)
@@ -231,31 +295,28 @@
   const PLACEHOLDERS = /\b(XXX+|TBD|TBA|YOUR NAME|GIVE (WITHDRAWAL )?DATE|COURSE NAME|DATE HERE|INSERT [A-Z ]+)\b/;
 
   function check(text, source) {
-    const problems = toHtml(text, source).problems.slice();
+    const problems = toHtml(text, source).problems.map(({ kind, ...problem }) => problem);
     const fields = (source && source.fields) || [];
     if (!String(text).trim()) problems.push({ level: "error", message: "The section is empty. Type the text, or choose Start over to bring back the current version." });
 
-    String(text).split("\n").forEach((line, index) => {
+    String(text).split("\n").forEach((rawLine, index) => {
       const lineNumber = index + 1;
-      const links = Array.from(line.matchAll(/\[([^\]]*)\]\(([^)]*)\)/g));
-      links.forEach((link) => {
-        const words = link[1].trim();
-        const address = link[2].trim();
+      const line = hideEscapes(rawLine);
+      const linkPattern = new RegExp(LINK_SOURCE, "g");
+      Array.from(line.matchAll(linkPattern)).forEach((link) => {
+        const words = showEscapes(link[1]).trim();
+        const address = showEscapes(link[2]).trim();
         if (!words) problems.push({ level: "error", line: lineNumber, message: "A link has no words to click. Put the words between [ and ]." });
         if (!/^(https?:\/\/|mailto:|tel:)/i.test(address)) problems.push({ level: "error", line: lineNumber, message: `The link “${words}” needs a full web address starting with https:// (or mailto: for an email address).` });
         else if (/^http:\/\//i.test(address)) problems.push({ level: "warning", line: lineNumber, message: `The link “${words}” starts with http://. Use https:// if the page has it.` });
         if (/^(here|click here|this link|link|more|read more|this)$/i.test(words)) problems.push({ level: "warning", line: lineNumber, message: `Link words “${words}” don’t say where the link goes. Screen-reader users hear links on their own, so use words like “Complaint and grievance policy”.` });
       });
-      const withoutLinks = line.replace(/\[([^\]]*)\]\(([^)]*)\)/g, "$1");
-      if (/\[[^\]]*\]\s+\(/.test(line)) problems.push({ level: "error", line: lineNumber, message: "A link has a space between ] and (. Remove it so the link works." });
-      else if (/\[[^\]]*$|^[^[]*\]\(/.test(withoutLinks) || /\]\([^)]*$/.test(line)) problems.push({ level: "error", line: lineNumber, message: "A link is not finished. Links are written [words](https://address)." });
-      /* Take out every finished ***, ** and * pair; any * left over is not closed. */
-      const leftover = withoutLinks.replace(/\\\*/g, "").replace(/^\s*\* /, "")
-        .replace(/\*\*\*[^*]+\*\*\*/g, "").replace(/\*\*[^*]+\*\*/g, "").replace(/\*[^*]+\*/g, "");
-      if (leftover.includes("*")) problems.push({ level: "error", line: lineNumber, message: "Bold or italic is not closed: each ** or * needs a matching one after the words." });
+      const withoutLinks = line.replace(linkPattern, "$1");
+      if (/\[[^\]]*\]\s+\(/.test(withoutLinks)) problems.push({ level: "error", line: lineNumber, message: "A link has a space between ] and (. Remove it so the link works." });
+      else if (/\]\(/.test(withoutLinks) || /\[[^\]]*$/.test(withoutLinks)) problems.push({ level: "error", line: lineNumber, message: "A link is not finished. Links are written [words](https://address)." });
       const bare = withoutLinks.match(/\b(https?:\/\/[^\s)]+|www\.[^\s)]+)/);
       if (bare) problems.push({ level: "warning", line: lineNumber, message: `The web address ${bare[1]} is shown as plain text. Make it a link with words, using the Link button.` });
-      const placeholder = PLACEHOLDERS.exec(line);
+      const placeholder = PLACEHOLDERS.exec(withoutLinks);
       if (placeholder) problems.push({ level: "warning", line: lineNumber, message: `“${placeholder[1]}” looks like a placeholder left from a template.` });
     });
 
@@ -268,5 +329,5 @@
   }
 
   window.SCTCC = window.SCTCC || {};
-  window.SCTCC.contentText = { fromHtml, toHtml, toFile, check, FIELD_LABELS };
+  window.SCTCC.contentText = { fromHtml, toHtml, toFile, check, FIELD_LABELS, LIST_MARKER };
 })();
