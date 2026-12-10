@@ -80,6 +80,12 @@ window.SCTCC.config = Object.freeze({
    */
   feedbackFormUrl: "https://forms.cloud.microsoft/r/NgnJYyNESx",
 
+  /*
+   * College Content Editor "Report a problem" button. Leave "" to use feedbackFormUrl above;
+   * if that is "" too, the button opens an email to the content reviewer.
+   */
+  contentEditorProblemUrl: "",
+
   /* Print the full web address after each link in the PDF. Off keeps the PDF compact. */
   printLinkUrls: false,
 

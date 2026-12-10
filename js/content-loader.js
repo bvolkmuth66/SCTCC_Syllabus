@@ -122,7 +122,8 @@ window.SCTCC = window.SCTCC || {};
     const tag = source.tagName;
     if (tag === "A") {
       const href = (source.getAttribute("href") || "").trim();
-      if (SAFE_HREF.test(href)) target.setAttribute("href", href);
+      /* Every web link is served as https://, whatever the fragment says. */
+      if (SAFE_HREF.test(href)) target.setAttribute("href", href.replace(/^http:\/\//i, "https://"));
       const title = source.getAttribute("title");
       if (title) target.setAttribute("title", title);
     }

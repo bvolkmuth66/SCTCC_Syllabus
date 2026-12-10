@@ -411,8 +411,9 @@ window.SCTCC = window.SCTCC || {};
   /* Section 3: the instructor's choices and additions within College Policies & Procedures. */
   function collegePoliciesGroup() {
     return group("editor-college-policies", "College policies", [
-      note("The college statements in this section are always included. Here you add your course’s own AI rules, a program diversity statement, and the optional college statements."),
-      fieldset("Academic Integrity", [
+      note("The college statements in this section are always included. Here you add your Course AI Policy, a program diversity statement, and the optional college statements."),
+      fieldset("College Academic Integrity Policy", [
+        note("The College Academic Integrity Policy (3.1) is always included and comes from the college. The examples below are optional."),
         toggle("academicIntegrityExamples", "Include examples of academic dishonesty",
           "The list ends with a course penalty: a zero for a first instance and an F for the course for a second. Include it only if that is your policy.")
       ]),
@@ -422,9 +423,9 @@ window.SCTCC = window.SCTCC || {};
         field("textarea", "policies.programDiversity", "Program Diversity Statement", { rows: 5 })
       ]),
       fieldset("Artificial Intelligence (AI) Policy", [
-        note("Section 3.5 starts with the college AI policy, and your course’s AI rules follow it immediately. The college policy is being written and will appear automatically when it is added; until then the section shows only your rules, and it is left out if you write none. Start from one of the college’s course AI practices, then edit the wording for your course."),
+        note("Section 3.5 has two parts, each with its own heading: the College AI Policy, then your Course AI Policy immediately after it. The college policy is being written and will appear automatically when it is added; until then the section shows only your Course AI Policy, and it is left out if you write none. Start from one of the college’s course AI practices, then edit the wording for your course."),
         el("div", { id: "ai-practices", class: "ai-practices" }),
-        field("textarea", "policies.aiPolicy", "Your course’s AI rules", {
+        field("textarea", "policies.aiPolicy", "Course AI Policy", {
           rows: 5,
           optionalLabel: true,
           hint: "For example: which AI tools students may use, for which assignments, and how to cite or disclose AI use."
@@ -798,7 +799,7 @@ window.SCTCC = window.SCTCC || {};
 
   /*
    * The college's course AI practices (content/ai-practices.json): the instructor
-   * picks one as a starting point for "Your course’s AI rules" and can edit it.
+   * picks one as a starting point for the "Course AI Policy" and can edit it.
    */
   function refreshAiPractices() {
     const box = root && root.querySelector("#ai-practices");
@@ -1716,13 +1717,13 @@ window.SCTCC = window.SCTCC || {};
           return;
         }
         if (String(data.policies.aiPolicy || "").trim()
-          && !window.confirm(`Replace your course’s AI rules with the ${practice.name} wording? You can still edit it afterward.`)) return;
+          && !window.confirm(`Replace your Course AI Policy with the ${practice.name} wording? You can still edit it afterward.`)) return;
         data.policies.aiPolicy = practice.text;
         const box = root.querySelector("#f-policies-aiPolicy");
         if (box) box.value = practice.text;
         app.dataChanged();
         focusField("policies.aiPolicy");
-        announce(`Used the ${practice.name} wording in your course’s AI rules. You can edit it.`);
+        announce(`Used the ${practice.name} wording in your Course AI Policy. You can edit it.`);
         break;
       }
 

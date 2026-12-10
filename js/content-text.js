@@ -44,6 +44,19 @@
    * A link in the plain text: [words](address). Words may hold [brackets]; the address may
    * hold spaces (changed to %20) and one level of (parentheses), as many web addresses do.
    */
+  /*
+   * Every web link is made secure: http:// becomes https://, and an address typed without
+   * one (www.sctcc.edu/page or sctcc.edu/page) gets https:// in front. mailto:, tel:, and
+   * page anchors are left alone. Content owners don't need to check this themselves.
+   */
+  function secureAddress(address) {
+    const value = String(address || "").trim();
+    if (/^http:\/\//i.test(value)) return `https://${value.slice(7)}`;
+    if (/^(https:|mailto:|tel:|#)/i.test(value)) return value;
+    if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(value) && !value.includes("@")) return `https://${value}`;
+    return value;
+  }
+
   const LINK_SOURCE = "\\[((?:[^\\[\\]]|\\[[^\\[\\]]*\\])+)\\]\\(((?:[^()\\n]|\\([^()\\n]*\\))*)\\)";
 
   function escapeHtml(text) {
@@ -183,7 +196,7 @@
           out += escapeHtml(showEscapes(match[0]));
         }
       } else if (match[3]) {
-        let address = showEscapes(match[5]).trim();
+        let address = secureAddress(showEscapes(match[5]));
         if (/\s/.test(address)) {
           problems.push({ level: "warning", line: lineNumber, message: `The web address for “${showEscapes(match[4]).trim()}” has spaces; they were changed to %20. Check that the link opens the right page.` });
           address = address.replace(/\s+/g, "%20");
@@ -305,10 +318,9 @@
       const linkPattern = new RegExp(LINK_SOURCE, "g");
       Array.from(line.matchAll(linkPattern)).forEach((link) => {
         const words = showEscapes(link[1]).trim();
-        const address = showEscapes(link[2]).trim();
+        const address = secureAddress(showEscapes(link[2]));
         if (!words) problems.push({ level: "error", line: lineNumber, message: "A link has no words to click. Put the words between [ and ]." });
-        if (!/^(https?:\/\/|mailto:|tel:)/i.test(address)) problems.push({ level: "error", line: lineNumber, message: `The link “${words}” needs a full web address starting with https:// (or mailto: for an email address).` });
-        else if (/^http:\/\//i.test(address)) problems.push({ level: "warning", line: lineNumber, message: `The link “${words}” starts with http://. Use https:// if the page has it.` });
+        if (!/^(https:\/\/|mailto:|tel:)/i.test(address)) problems.push({ level: "error", line: lineNumber, message: `The link “${words}” needs a web address, such as https://www.sctcc.edu/page (or mailto: for an email address).` });
         if (/^(here|click here|this link|link|more|read more|this)$/i.test(words)) problems.push({ level: "warning", line: lineNumber, message: `Link words “${words}” don’t say where the link goes. Screen-reader users hear links on their own, so use words like “Complaint and grievance policy”.` });
       });
       const withoutLinks = line.replace(linkPattern, "$1");
@@ -329,5 +341,5 @@
   }
 
   window.SCTCC = window.SCTCC || {};
-  window.SCTCC.contentText = { fromHtml, toHtml, toFile, check, FIELD_LABELS, LIST_MARKER };
+  window.SCTCC.contentText = { fromHtml, toHtml, toFile, check, secureAddress, FIELD_LABELS, LIST_MARKER };
 })();

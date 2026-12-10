@@ -268,20 +268,21 @@
         : null;
       /*
        * Nothing to show yet: instructors still see the section in the editor's preview, with
-       * a marker that opens "Your course's AI rules". It is left out of the student view and
+       * a marker that opens "Course AI Policy". It is left out of the student view and
        * the PDF, and gets no number, so the PDF's numbers never skip.
        */
       if (!college && !text) {
         return el("section", { class: "subsection instructor-section instructor-only ai-policy-placeholder", "aria-labelledby": "ai-policy-placeholder-3" },
           el("h3", { id: "ai-policy-placeholder-3" }, entry.definition.title),
           placeholder,
-          el("p", null, missing("Your course’s AI rules", "policies.aiPolicy")),
-          el("p", { class: "content-source" }, "Not in the PDF yet: this section appears once you write your course’s AI rules, or when the college AI statement is added. Your rules follow the college statement."));
+          el("p", null, missing("Course AI Policy", "policies.aiPolicy")),
+          el("p", { class: "content-source" }, "Not in the PDF yet: this section appears once you write your Course AI Policy, or when the College AI Policy is added. Your Course AI Policy follows the college policy."));
       }
+      /* Separate headings make clear which part is college policy and which is the course's. */
       return subsection(entry.definition.title, [
-        college || placeholder,
+        college ? el("div", { class: "ai-policy-college" }, el("h4", null, "College AI Policy"), college) : placeholder,
         text ? el("div", { class: "instructor-content" },
-          el("p", { class: "content-source instructor-only" }, "Your course’s AI rules"),
+          el("h4", null, "Course AI Policy"),
           textBlocks(text)) : null
       ], 3, college ? "institutional-section" : "instructor-section");
     }

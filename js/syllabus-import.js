@@ -138,6 +138,8 @@ window.SCTCC = window.SCTCC || {};
     "college policies and procedures": "collegeContainer",
     "college policies": "collegeContainer",
     "academic integrity": "college:academic-integrity",
+    "academic integrity policy": "college:academic-integrity",
+    "college academic integrity policy": "college:academic-integrity",
     "turnitin": "college:turnitin",
     "accommodations": "college:accommodations",
     "accomodations": "college:accommodations",
@@ -245,7 +247,7 @@ window.SCTCC = window.SCTCC || {};
   }
 
   const COLLEGE_TITLES = {
-    "academic-integrity": "Academic Integrity",
+    "academic-integrity": "College Academic Integrity Policy",
     "turnitin": "Turnitin",
     "accommodations": "Accommodations",
     "nondiscrimination-title-ix": "Nondiscrimination and Title IX",
@@ -826,7 +828,7 @@ window.SCTCC = window.SCTCC || {};
     /* ----- AI policy: the instructor's own rules (the college statement is added automatically) ----- */
     const aiText = blocksToText(ownBlocks(byKey("aiPolicy").flatMap((s) => s.blocks)));
     if (aiText) {
-      propose("College policies", "Your course’s AI rules", aiText, (d) => { d.policies.aiPolicy = aiText; },
+      propose("College policies", "Course AI Policy", aiText, (d) => { d.policies.aiPolicy = aiText; },
         { note: "Shown in section 3.5, Artificial Intelligence (AI) Policy, after the college statement once it is added." });
     }
 
