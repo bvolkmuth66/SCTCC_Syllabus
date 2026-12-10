@@ -152,7 +152,8 @@ window.SCTCC = window.SCTCC || {};
     "editor-description": ["course-description-and-outcomes-3"],
     "editor-first-week": ["first-week-course-attendance-requirements-3"],
     "editor-materials": ["materials-3"],
-    "editor-policies": ["#college-policies", "#course-policies"],
+    "editor-college-policies": ["#college-policies"],
+    "editor-policies": ["#course-policies"],
     "editor-vendors": ["accessibility-and-data-privacy-policies-3"],
     "editor-grading": ["#grading"],
     "editor-calendar": ["#course-calendar"]
@@ -407,6 +408,34 @@ window.SCTCC = window.SCTCC || {};
     ]);
   }
 
+  /* Section 3: the instructor's choices and additions within College Policies & Procedures. */
+  function collegePoliciesGroup() {
+    return group("editor-college-policies", "College policies", [
+      note("The college statements in this section are always included. Here you add your course’s own AI rules, a program diversity statement, and the optional college statements."),
+      fieldset("Academic Integrity", [
+        toggle("academicIntegrityExamples", "Include examples of academic dishonesty",
+          "The list ends with a course penalty: a zero for a first instance and an F for the course for a second. Include it only if that is your policy.")
+      ]),
+      fieldset("Program Diversity Statement", [
+        note("The SCTCC Diversity Statement is always included. Add your program’s own statement here if it has one; it appears right after the college statement."),
+        toggle("programDiversity", "Include a Program Diversity Statement"),
+        field("textarea", "policies.programDiversity", "Program Diversity Statement", { rows: 5 })
+      ]),
+      fieldset("Artificial Intelligence (AI) Policy", [
+        note("Section 3.5 starts with the college AI policy, and your course’s AI rules follow it immediately. The college policy is being written and will appear automatically when it is added; until then the section shows only your rules, and it is left out if you write none. Start from one of the college’s course AI practices, then edit the wording for your course."),
+        el("div", { id: "ai-practices", class: "ai-practices" }),
+        field("textarea", "policies.aiPolicy", "Your course’s AI rules", {
+          rows: 5,
+          optionalLabel: true,
+          hint: "For example: which AI tools students may use, for which assignments, and how to cite or disclose AI use."
+        })
+      ]),
+      fieldset("Turnitin", [
+        toggle("turnitin", "Include the Turnitin statement")
+      ])
+    ]);
+  }
+
   function policiesGroup() {
     return group("editor-policies", "Course policies", [
       field("textarea", "policies.attendance", "Attendance", {
@@ -422,11 +451,6 @@ window.SCTCC = window.SCTCC || {};
         optionalLabel: true,
         hint: "Leave blank to use the college default: Microsoft Word or PDF."
       }),
-      fieldset("College policy options", [
-        toggle("academicIntegrityExamples", "Include examples of academic dishonesty",
-          "The list ends with a course penalty: a zero for a first instance and an F for the course for a second. Include it only if that is your policy."),
-        toggle("turnitin", "Include the Turnitin statement")
-      ]),
       fieldset("Class Environment", [
         toggle("classEnvironment", "Include a Class Environment section"),
         field("textarea", "policies.classEnvironment", "Your Class Environment text", {
@@ -434,20 +458,6 @@ window.SCTCC = window.SCTCC || {};
           optionalLabel: true,
           hint: "Leave blank to use the college sample text. Anything you write here replaces it."
         })
-      ]),
-      fieldset("Artificial Intelligence (AI) Policy", [
-        note("A college AI statement is being written and will appear here automatically when it is added. Write your course’s own AI rules below; they appear after the college statement in section 3.5. Until the college statement is added, the section shows only your rules, and it is left out if you write none."),
-        el("div", { id: "ai-practices", class: "ai-practices" }),
-        field("textarea", "policies.aiPolicy", "Your course’s AI rules", {
-          rows: 5,
-          optionalLabel: true,
-          hint: "For example: which AI tools students may use, for which assignments, and how to cite or disclose AI use."
-        })
-      ]),
-      fieldset("Program Diversity Statement", [
-        note("The SCTCC Diversity Statement is always included. Add your program’s own statement here if it has one; it appears right after the college statement."),
-        toggle("programDiversity", "Include a Program Diversity Statement"),
-        field("textarea", "policies.programDiversity", "Program Diversity Statement", { rows: 5 })
       ]),
       fieldset("Additional course sections", [
         note("Your own sections, such as Exams, Lab Safety, or Student Responsibilities. Each appears under Course Policies & Procedures after the Late Policy."),
@@ -1943,6 +1953,7 @@ window.SCTCC = window.SCTCC || {};
       descriptionGroup(),
       firstWeekGroup(),
       materialsGroup(),
+      collegePoliciesGroup(),
       policiesGroup(),
       vendorsGroup(),
       gradingGroup(),
