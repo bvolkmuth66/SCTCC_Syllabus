@@ -140,3 +140,4 @@ button.ce-quiet-small { border-color: var(--border-strong); color: var(--text); 
   .ce-main { padding: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.ce-history { margin: 0; padding-left: 1.25rem; }

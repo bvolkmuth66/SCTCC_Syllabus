@@ -286,8 +286,9 @@ window.SCTCC = window.SCTCC || {};
     SCTCC.calendar.termWarnings(term, data.course).forEach((message) => {
       warnings.push(finding(message, /begins/.test(message) ? "course.startDate" : "course.endDate"));
     });
-    if (academicCalendar.status !== "official" || !term.verified) {
-      notices.push(finding(`The college dates for ${term.term} ${term.year} have not yet been confirmed by Records & Registration. Double-check your dates in eServices.`));
+    /* A term ticked Confirmed in the College Content Editor is confirmed, unless the whole file is sample dates. */
+    if (academicCalendar.status === "sample" || !term.verified) {
+      notices.push(finding(`The college dates for ${term.term} ${term.year} have not yet been confirmed by Academic Affairs. Double-check your dates in eServices.`));
     }
   }
 

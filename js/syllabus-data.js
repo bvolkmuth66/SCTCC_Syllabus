@@ -316,13 +316,34 @@ window.SCTCC = window.SCTCC || {};
     if (settings.currentContentVersion && result.contentVersion && result.contentVersion !== settings.currentContentVersion) {
       result.warnings.push(
         `College content has been updated since this file was saved (${result.contentVersion} → ${settings.currentContentVersion}). ` +
-        "Review the syllabus and make a new PDF before posting it."
+        `${changedSince(result.contentVersion, settings.contentHistory)}Review the syllabus and make a new PDF before posting it.`
       );
     }
 
     result.ok = true;
     result.data = data;
     return result;
+  }
+
+  /*
+   * The college sections changed since a saved file's content version, from the manifest's
+   * history (newest first): every entry above the one with the saved version. If the saved
+   * version is older than the history, every entry counts. Returns "" when nothing is known.
+   */
+  function changedSince(savedVersion, history) {
+    if (!Array.isArray(history) || !history.length) return "";
+    const stop = history.findIndex((entry) => entry.contentVersion === savedVersion);
+    const newer = stop === -1 ? history : history.slice(0, stop);
+    const seen = new Set();
+    const items = newer.filter((entry) => {
+      const key = entry.file || entry.title;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map((entry) => `${entry.title || entry.file}${entry.effectiveDate ? ` (effective ${formatDate(entry.effectiveDate)})` : ""}`);
+    if (!items.length) return "";
+    const shown = items.length > 8 ? [...items.slice(0, 8), `and ${items.length - 8} more`] : items;
+    return `Changed: ${shown.join("; ")}. `;
   }
 
   function createExportEnvelope(data, contentVersion) {

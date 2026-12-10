@@ -756,8 +756,8 @@ window.SCTCC = window.SCTCC || {};
     const span = (from, to) => (from && to ? `${util.formatDate(from)} – ${util.formatDate(to)}` : util.formatDate(from || to));
     const flag = academic.status === "sample"
       ? ["Sample dates: ", "not the college calendar. Check them against the official academic calendar."]
-      : (academic.status !== "official" || !term.verified
-        ? ["From the published academic calendar: ", "not yet confirmed by Records & Registration."]
+      : (!term.verified
+        ? ["From the published academic calendar: ", "not yet confirmed by Academic Affairs."]
         : null);
     box.appendChild(el("div", { class: "notice notice-info" },
       el("p", null, el("strong", null, `College dates for ${term.term} ${term.year}`)),
@@ -1399,7 +1399,7 @@ window.SCTCC = window.SCTCC || {};
       announce("The file could not be opened.");
       return;
     }
-    const result = SCTCC.validateSyllabusData(read.value, { currentContentVersion: app.contentVersion() });
+    const result = SCTCC.validateSyllabusData(read.value, { currentContentVersion: app.contentVersion(), contentHistory: app.contentHistory() });
     if (!result.ok) {
       showMessages("error", "The file could not be opened.", result.errors);
       announce("The file could not be opened.");

@@ -24,7 +24,7 @@ College-wide content (policies, support information, the footer) is **not** type
 - [Instructor FAQs](#instructor-faqs)
 - [Editing college content (for content owners)](#editing-college-content-for-content-owners)
 - [The content manifest](#the-content-manifest)
-- [College academic calendar (for Records & Registration)](#college-academic-calendar-for-records--registration)
+- [College academic calendar (for Academic Affairs)](#college-academic-calendar-for-academic-affairs)
 - [College catalog check](#college-catalog-check)
 - [Course AI practices](#course-ai-practices)
 - [Checks before printing](#checks-before-printing)
@@ -321,7 +321,7 @@ The workspace keeps no copy of the syllabus: every change goes to the builder, w
 
 In the PDF, the calendar table's column headings repeat at the top of each page, and rows are not split across pages.
 
-## College academic calendar (for Records & Registration)
+## College academic calendar (for Academic Affairs)
 
 `content/academic-calendar.json` holds the official dates every syllabus needs, so instructors do not have to look them up or type them:
 
@@ -351,10 +351,10 @@ In the PDF, the calendar table's column headings repeat at the top of each page,
 - Dates are written `yyyy-mm-dd`. `term` is `Fall`, `Spring`, or `Summer`, matching the editor's term list.
 - `lastDayToDrop` and `lastDayToWithdraw` are for full-semester courses. Instructors of shorter courses are told to use the dates shown in eServices.
 - Add next year's terms before instructors start building those syllabi; older terms can stay.
-- Until `status` is `"official"` and a term's `verified` is `true`, the builder labels that term's dates as sample or not yet confirmed.
+- A term counts as confirmed once its `verified` is `true` (ticked **Confirmed** in the College Content Editor), unless the whole file's `status` is `"sample"`. Until then the builder labels that term's dates as not yet confirmed by Academic Affairs.
 - Entries with missing or badly formatted dates are skipped and listed in the builder's College content status, so one typo does not break the rest.
 
-**Current state:** the file holds Fall 2026, Spring 2027, and Summer 2027, copied on 2026-11-25 from the published [2026/2027 Academic Calendar](https://sctcc.edu/student-stuff/academic/academic-calendar/20262027-academic-calendar) (`"status": "published"`). Records & Registration should confirm each term, set `"verified": true`, and change `status` to `"official"`. The published calendar does not list add/drop/withdrawal deadlines (they vary by course and are shown in eServices), so those fields are blank and instructors are pointed to eServices. Summer 2027 has no final exam week listed.
+**Current state:** the file holds Fall 2026, Spring 2027, and Summer 2027, copied on 2026-11-25 from the published [2026/2027 Academic Calendar](https://sctcc.edu/student-stuff/academic/academic-calendar/20262027-academic-calendar) (`"status": "published"`). Academic Affairs confirms each term by ticking **Confirmed** in the College Content Editor (`"verified": true`); `status` becomes `"official"` once every term is confirmed. The published calendar does not list add/drop/withdrawal deadlines (they vary by course and are shown in eServices), so those fields are blank and instructors are pointed to eServices. Summer 2027 has no final exam week listed.
 
 `status` can be `"sample"` (placeholder dates, labeled **Sample dates**), `"published"` (copied from the published calendar, labeled *not yet confirmed*), or `"official"` (confirmed).
 
@@ -411,11 +411,18 @@ Each college section is one small file in `content/`. You only ever need to open
 
 Open **[content-editor.html](https://bvolkmuth66.github.io/SCTCC_Syllabus/content-editor.html)** on the builder site.
 
-1. **Choose your section.** The page shows its owner, when it was last reviewed, and where it appears in the syllabus.
-2. **Edit the wording as plain text.** Each line is a paragraph; `- ` starts a bullet (four spaces first for a sub-bullet) and `1. ` a numbered item; `**bold**`, `*italic*`, and `[link words](https://address)`. Buttons insert these for you. Words in curly brackets, such as `{Withdrawal date}`, are filled in from each instructor's syllabus and are protected. A preview shows the section as it will look in the syllabus, and checks flag problems as you type (unfinished links or bold, missing fill-ins, "here" link text, http:// addresses, template placeholders).
-3. **Review and send.** "Your changes" shows added words underlined and removed words struck through. Type your name and title, then **Send to the reviewer**: your email program opens a message to the reviewer (`contentReviewer` in `js/syllabus-config.js`) with the change in it. A long change is copied, ready to paste. **Save a copy of my change** saves it as a text file.
+1. **Choose your section.** The page shows its owner, when it was last reviewed, where it appears in the syllabus, its **version** and effective date, and its most recent changes.
+2. **Edit the wording as plain text.** Each line is a paragraph; `- ` starts a bullet (four spaces first for a sub-bullet; Word's pasted `•` and `o` bullets work too) and `1. ` a numbered item; `**bold**`, `*italic*` (either may hold the other), and `[link words](https://address)`. Spaces in a web address are changed to `%20`, and addresses with (parentheses) work. A backslash shows a character as itself: `\*` for an asterisk, and `\1. ` at the start of a line keeps it a paragraph. A lone `*` stays a plain asterisk, with a warning. Buttons insert these for you. Words in curly brackets, such as `{Withdrawal date}`, are filled in from each instructor's syllabus and are protected. A preview shows the section as it will look in the syllabus, and checks flag problems as you type (unfinished links or bold, missing fill-ins, "here" link text, http:// addresses, template placeholders).
+3. **Review and send.** "Your changes" shows added words underlined and removed words struck through. Type your name and title and the **effective date** (required: the first day the change should appear in syllabi), then **Send to the reviewer**: your email program opens a message to the reviewer (`contentReviewer` in `js/syllabus-config.js`) with the change in it. A long change is copied, ready to paste. **Save a copy of my change** saves it as a text file.
 
-Nothing on that page changes the live syllabus. **For the reviewer:** open the same page, expand **For the reviewer**, paste the whole emailed change, and choose **Open this change**. It loads with its changes shown and checked; edit it if needed, then **Download the updated file** (the header keeps the owner and source, with LAST-REVIEWED set to today and an EDITED line naming the sender) and upload it to `content/` on GitHub as a pull request, or send the email to Claude to make the pull request. A section marked `"pending"` (the AI policy) also needs `"pending": true` removed from the manifest.
+Nothing on that page changes the live syllabus. **For the reviewer:** open the same page and expand **For the reviewer**. Open the `.txt` copy attached to the email, or paste the whole emailed change, and choose **Open this change**. It loads with its changes shown and checked, and the sender's name, effective date, and reason fill in step 3; edit anything if needed. Then download **both** files:
+
+- **Download the updated section file**: the header keeps the owner and source, with LAST-REVIEWED set to today, an EDITED line naming the sender, **VERSION** set to the effective date (`2027.01.04`; `-2`, `-3` … if that version was used before), and an **EFFECTIVE** line.
+- **Download the updated content-manifest.json**: the section's `version` and `effectiveDate`, a new `contentVersion` (today, `2026.12.10`), `lastUpdated`, and a new entry at the top of `history`. A section marked `"pending"` (the AI policy) is no longer pending.
+
+Upload both to `content/` on GitHub in **one** pull request (Add file → Upload files), or send the email to Claude to make the pull request. The content check fails if the manifest is left out. If the effective date is in the future, merge the pull request on or after that date.
+
+**Emails that change the text.** The change separates its lines with blank lines and records how many paragraphs and words it has, so the reviewer's page can join lines that a plain-text email wrapped. If the email changed the text in any other way (for example lost a paragraph break), the page says so and offers no download; open the attached `.txt` copy instead.
 
 The plain text converts back to exactly the same HTML for every current college file (tested), so a section opened and sent without changes produces an identical file.
 
@@ -426,7 +433,7 @@ The same page has two more choices in step 1, owned by Academic Affairs (one per
 - **Important dates (academic calendar)** edits `content/academic-calendar.json`, which fills in every syllabus's term dates, drop and withdraw deadlines, and no-class days. Each term has date pickers for the first and last day, final exam week, and the drop and withdraw deadlines; a table of no-class days (add, remove, describe); and a **Confirmed** box to tick once the term is checked against the official academic calendar. **Add a term** adds the next semester. Checks catch missing dates, a last day before the first, dates outside the term, withdraw before drop, a no-class day without a description, and a date listed twice; each check is a button that jumps to its field.
 - **Course AI practices** edits `content/ai-practices.json`: the name, one-line summary, and wording of each practice faculty can start their course AI statement from.
 
-Step 3 lists every change in plain words (for example "Fall 2027, Last day to drop: (blank) → Sep 4, 2027"), and sending works the same way as for wording: the email carries the change list and the data. The reviewer opens it the same way and downloads the updated `.json` file, with `lastReviewed` set to today and `lastEditedBy` naming the sender; the file keeps its layout, so the pull request shows only what changed.
+Step 3 lists every change in plain words (for example "Fall 2027, Last day to drop: (blank) → Sep 4, 2027"), and sending works the same way as for wording: the email carries the change list and the data. The reviewer opens it the same way and downloads the updated `.json` file, with `lastReviewed` set to today, `lastEditedBy` naming the sender, and `version` and `effectiveDate`, plus the updated `content-manifest.json` (its `dataVersions` entry and `history`); the file keeps its layout, so the pull request shows only what changed.
 
 **Publishing.** During testing, changes go through the reviewer. When the live hosting is decided, the plan is for Academic Affairs to publish directly; see the note at `contentReviewer` in `js/syllabus-config.js`.
 
@@ -441,7 +448,7 @@ Step 3 lists every change in plain words (for example "Fall 2027, Last day to dr
    - `<a href="https://...">link text</a>` is a link. Make the link text describe where it goes (not "here").
    - `<strong>` … `</strong>` is bold; `<em>` … `</em>` is italic.
    - Write `&amp;` for an ampersand (&).
-4. Update the comment block at the top: **LAST-REVIEWED** (today's date, `yyyy-mm-dd`) and **VERSION** if your office versions its text.
+4. Update the comment block at the top: **LAST-REVIEWED** (today's date, `yyyy-mm-dd`), **VERSION**, and **EFFECTIVE**, and make the same VERSION and effective date in `content-manifest.json`, with a `history` entry (see [The content manifest](#the-content-manifest)). The College Content Editor does this for you.
 5. Click **Commit changes…**, choose **Create a new branch and start a pull request**, and describe the change.
 6. The file's owner listed in `.github/CODEOWNERS` reviews and approves it. Once merged, every new syllabus PDF uses the new wording.
 
@@ -497,7 +504,16 @@ Do not delete these.
 | `overrideField` | Optional. A data field (for example `policies.classEnvironment`) whose text, if the instructor fills it in, replaces this section's college text. Use only for sample text instructors may rewrite. |
 | `appendInstructorBlock` | Optional. An instructor-written block shown right after this section. Currently `vendors` (the course tools list). |
 
-Change `contentVersion` and `lastUpdated` at the top when a set of changes is approved. The version appears in the instructor's builder status panel.
+| `version` | The section's version, the same as VERSION in the file's header. The College Content Editor sets it to the effective date (`2027.01.04`). |
+| `effectiveDate` | Optional. The first day the current wording applies (`yyyy-mm-dd`), the same as EFFECTIVE in the file's header. |
+
+**Versions and history.** At the top of the manifest:
+
+- `contentVersion` and `lastUpdated` change with every published change. A syllabus file records the `contentVersion` it was saved with; when an instructor opens one saved under an older version, the builder says **College content has been updated** and names the sections that changed, with their effective dates, from `history`.
+- `dataVersions` holds the `version` (and `effectiveDate`) of `academic-calendar.json` and `ai-practices.json`, which also carry them inside the file.
+- `history` lists every published change, newest first: `contentVersion`, `published`, `file`, `title`, `version`, `effectiveDate`, `editedBy`, `summary`. The builder's status panel shows the latest one.
+
+The College Content Editor writes all of these. When editing by hand, change the file's VERSION (or `version`) and the manifest's together, raise `contentVersion`, and add a `history` entry; the content check fails when a file's version and the manifest's differ.
 
 **To add a new college section:** create the `.html` file in `content/`, add an entry to the manifest, and add a line for it in `.github/CODEOWNERS`.
 
@@ -509,7 +525,7 @@ Change `contentVersion` and `lastUpdated` at the top when a set of changes is ap
 |---|---|---|
 | **Problems to fix before printing** | Save as PDF is stopped | Anything the syllabus still shows as "[… needed]" (course prefix, number, title, term, year, instructor name and email, office and hours, credits, modality, meeting days/times/room, begin/end/drop/withdraw dates, description, outcomes, prerequisites, attendance and late policies, required materials, grading categories and scale, where grades are posted, turnaround, calendar or schedule statement, and any optional section that is turned on but empty); an incomplete email address; end date not after begin date; drop date before the course begins; withdraw date not after the drop date or after the course ends; template placeholders left in your text (XXX, YOUR NAME, COURSE NAME, GIVE WITHDRAWAL DATE, LIST ASSIGNMENT, DATE & TIME…); grading errors (weights not 100% without the override, overlapping grades, bad percentages, missing or duplicate grade labels); a tool with no accessibility statement link and "This tool has no accessibility statement" not checked; a required college section that failed to load |
 | **Please review** | Printing allowed | Course description, student learning outcomes, or credits differ from the college catalog (see [College catalog check](#college-catalog-check)); course starts before the semester or ends before final exam week; calendar rows outside the course dates; calendar with no topics; gaps in the grading scale; zero-point categories; weights published with the override; "Include my photo" on with no photo; a tool's web address that is not a full https:// address; an optional college section that failed to load |
-| **For your information** | Printing allowed | College dates not yet confirmed by Records & Registration; the course is not in the catalog, or the term's catalog is not in the builder yet; tools with no privacy policy link; unscheduled calendar rows outside the course dates (allowed as exceptions); "here" link text in college content (for content owners); placeholder logo |
+| **For your information** | Printing allowed | College dates not yet confirmed by Academic Affairs; the course is not in the catalog, or the term's catalog is not in the builder yet; tools with no privacy policy link; unscheduled calendar rows outside the course dates (allowed as exceptions); "here" link text in college content (for content owners); placeholder logo |
 
 The browser's own Print command (Ctrl+P) cannot be stopped, but it still switches to the student view, and the problems stay listed in the editor.
 
@@ -533,7 +549,7 @@ The **Test the builder** workflow runs on every pull request that changes the bu
 |---|---|---|
 | `tests/catalog-check.test.mjs` | Term → catalog year, choosing the earlier catalog, matching that ignores spacing and capitals, missing/extra outcomes, credit differences, and that the catalog files contain no page header or footer text | `node tests/catalog-check.test.mjs` (Node 18+, nothing to install) |
 | `tests/test_build_catalog.py` | The catalog parser on made-up catalog text: entry fields, page footers, credit-line variants, entries missing a credit line, and rejoining words split at line ends (professional, Wide-Area, point-to-point, Latin-American) | `python3 tests/test_build_catalog.py` |
-| `tests/test_builder_browser.py` | The builder in Chromium, the way an instructor uses it: the sample loads; the mission line is centered; "ITEC 1230" splits into prefix and number; Fill from the catalog on a blank syllabus and after edits; an unknown course; Update from the catalog after import; the catalog choice and the not-yet-published notice; catalog differences listed under Please review; AI practice wording; "[… needed]" markers that jump to their field (also from Student preview); the 4.1 withdrawal-date pointer. Console errors fail a test. | `python3 -m pip install playwright && python3 -m playwright install chromium`, then `python3 tests/test_builder_browser.py` (add words to run only matching tests, e.g. `catalog`) |
+| `tests/test_builder_browser.py` | The builder in Chromium, the way an instructor uses it: the sample loads; the mission line is centered; "ITEC 1230" splits into prefix and number; Fill from the catalog on a blank syllabus and after edits; an unknown course; Update from the catalog after import; the catalog choice and the not-yet-published notice; catalog differences listed under Please review; AI practice wording; "[… needed]" markers that jump to their field (also from Student preview); the 4.1 withdrawal-date pointer. College Content Editor: every college section converts to plain text and back unchanged; the plain-text rules (links with spaces or parentheses, lists, nested bold and italic, asterisks); a wording change that goes through a wrapped plain-text email, publishes with its version, effective date, and history, fails the content check without the manifest and passes with it, and appears in the builder; opening the attached `.txt` copy; an email that lost a paragraph break; dates and AI practices changes; a term ticked Confirmed. Console errors fail a test. | `python3 -m pip install playwright && python3 -m playwright install chromium`, then `python3 tests/test_builder_browser.py` (add words to run only matching tests, e.g. `catalog`) |
 
 When you add or change a feature, add a test for it in `tests/test_builder_browser.py` (copy one of the existing tests).
 
@@ -541,7 +557,7 @@ When you add or change a feature, add a test for it in `tests/test_builder_brows
 
 `scripts/check-content.mjs` checks the `content/` folder, and `.github/workflows/check-content.yml` runs it on every pull request that changes content (and weekly for links). The results appear on the pull request:
 
-- **Errors (the check fails):** a file listed in the manifest is missing; a bad file name or placement; `<script>`, `<style>`, images, forms, or other forbidden tags; `on…` event attributes; `javascript:` links or links that are not https://, mailto:, tel:, or #; template placeholders (XXX, TBD, GIVE DATE…); invalid field tokens; a LAST-REVIEWED that is not a date; academic calendar problems (not real dates, end before start, finals outside the semester, withdraw before drop, duplicate terms).
+- **Errors (the check fails):** a file listed in the manifest is missing; a bad file name or placement; `<script>`, `<style>`, images, forms, or other forbidden tags; `on…` event attributes; `javascript:` links or links that are not https://, mailto:, tel:, or #; template placeholders (XXX, TBD, GIVE DATE…); invalid field tokens; a LAST-REVIEWED that is not a date; a file whose VERSION (or `version`) differs from the manifest's, or a `history` entry that doesn't match; academic calendar problems (not real dates, end before start, finals outside the semester, withdraw before drop, duplicate terms).
 - **Warnings (listed, do not fail):** missing OWNER / LAST-REVIEWED / VERSION header lines; `http://` links; link text such as "here"; tags the builder drops; unclosed tags; content files not listed in the manifest; no-class dates outside the semester or without a label.
 - **Links:** a separate job tries every web link and reports any that fail. It never blocks a change.
 
@@ -714,7 +730,7 @@ Still to test by a person: keyboard-only use, a screen reader (NVDA or JAWS), 20
 
 ## Known limitations
 
-- `content/academic-calendar.json` was copied from the published calendar and awaits confirmation by Records & Registration; drop/withdraw deadlines come from eServices.
+- `content/academic-calendar.json` was copied from the published calendar and awaits confirmation by Academic Affairs; drop/withdraw deadlines come from eServices.
 - The browser's own Print command (Ctrl+P) cannot be stopped by the checks; use the Save as PDF button.
 - There is no autosave, by design. Save regularly (Ctrl+S); the status line shows when changes are unsaved.
 - Firefox and Safari save by download rather than to a chosen folder.
@@ -728,7 +744,7 @@ Still to test by a person: keyboard-only use, a screen reader (NVDA or JAWS), 20
 
 - Test the import with colleagues' syllabi, including PDFs made by Word and by Acrobat.
 - Official logo from Marketing and Arimo font files.
-- Records & Registration confirms the academic calendar and takes ownership in CODEOWNERS; content offices fix the "here" links and other verification items.
+- Academic Affairs confirms the academic calendar and takes ownership in CODEOWNERS; content offices fix the "here" links and other verification items.
 - Move the repository to a college GitHub organization and turn on the ruleset above.
 - Testing by people: keyboard only, NVDA/JAWS, 200% zoom, Acrobat accessibility check of a PDF, D2L upload, and a real Save to a OneDrive folder in Chrome and Edge.
 - Optional: direct OneDrive saving (needs an SCTCC Microsoft app registration).

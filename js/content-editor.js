@@ -20,6 +20,13 @@
   const TEXT_START = "----- NEW WORDING (plain text) -----";
   const TEXT_END = "----- END OF CHANGE -----";
   const DATA_START = "----- NEW DATES OR LIST (do not edit below this line) -----";
+  /*
+   * Format 2 puts a blank line between the lines of the wording, so a line that an email
+   * program wraps can be joined again when the reviewer opens the change. Changes sent
+   * before the format line existed are read as they are.
+   */
+  const FORMAT = "Format: 2 (a blank line separates each paragraph and list item)";
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
   const state = {
     manifest: null,
@@ -78,6 +85,65 @@
   function headerValue(header, key) {
     const match = new RegExp(`${key}:\\s*([^\\n]*)`).exec(header || "");
     return match ? match[1].trim() : "";
+  }
+
+  function formatDate(iso) {
+    if (!ISO_DATE.test(iso || "")) return iso || "";
+    const [year, month, day] = iso.split("-").map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  }
+
+  function isRealDate(iso) {
+    if (!ISO_DATE.test(iso || "")) return false;
+    const [year, month, day] = iso.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  /* ---------------- Versions ---------------- */
+
+  /*
+   * Each college file has a version (the effective date as YYYY.MM.DD), recorded in the file
+   * and in content-manifest.json, and every published change is added to the manifest's
+   * "history" list (newest first). The content check fails a pull request whose file and
+   * manifest versions differ, so the manifest can't be left out.
+   */
+  function versionInfo(section) {
+    const manifest = state.manifest || {};
+    if (section.kind) {
+      const entry = (manifest.dataVersions || {})[section.file] || {};
+      const data = state.dataOriginal || {};
+      return { version: entry.version || data.version || "", effectiveDate: entry.effectiveDate || data.effectiveDate || "" };
+    }
+    const header = state.source ? state.source.header : "";
+    return { version: section.version || headerValue(header, "VERSION"), effectiveDate: section.effectiveDate || headerValue(header, "EFFECTIVE") };
+  }
+
+  function historyFor(file) {
+    return ((state.manifest && state.manifest.history) || []).filter((entry) => entry.file === file);
+  }
+
+  /* A version not used before: the effective date as YYYY.MM.DD, with -2, -3 … if needed. */
+  function nextVersion(effectiveDate, used) {
+    const base = effectiveDate.replace(/-/g, ".");
+    let version = base;
+    for (let n = 2; used.includes(version); n += 1) version = `${base}-${n}`;
+    return version;
+  }
+
+  function versionRows(section) {
+    const info = versionInfo(section);
+    const rows = [["Version", info.version
+      ? `${info.version}${info.effectiveDate ? `, effective ${formatDate(info.effectiveDate)}` : ""}`
+      : "Not recorded"]];
+    const recent = historyFor(section.file).slice(0, 3);
+    if (recent.length) {
+      rows.push(["Recent changes", el("ul", { class: "ce-history" }, recent.map((entry) => el("li", null,
+        `Version ${entry.version}, effective ${formatDate(entry.effectiveDate)}`,
+        entry.editedBy ? `, from ${entry.editedBy}` : "",
+        entry.summary ? `: ${entry.summary}` : "")))]);
+    }
+    return rows;
   }
 
   /* ---------------- Step 1: choose a section ---------------- */
@@ -163,7 +229,8 @@
       ["Owner", section.owner || headerValue(header, "OWNER") || "To be confirmed"],
       ["Last reviewed", headerValue(header, "LAST-REVIEWED") || "Not recorded"],
       ["Where it appears", placements[section.placement] || section.placement || ""],
-      ["In every syllabus?", section.required ? "Yes, required" : "Only when an instructor turns it on"]
+      ["In every syllabus?", section.required ? "Yes, required" : "Only when an instructor turns it on"],
+      ...versionRows(section)
     ];
     const info = el("dl", { class: "ce-facts" }, rows.flatMap(([term, value]) => [el("dt", null, term), el("dd", null, value)]));
     const notes = [];
@@ -180,7 +247,8 @@
       ["Last edited by", data.lastEditedBy || "Not recorded"],
       ["Where it appears", section.kind === "calendar"
         ? "Every syllabus: the course dates, the drop and withdraw dates, and the no-class days in the course calendar"
-        : "The course AI statement (section 3.5), when an instructor starts from one of these practices"]
+        : "The course AI statement (section 3.5), when an instructor starts from one of these practices"],
+      ...versionRows(section)
     ];
     $("ce-section-info").replaceChildren(el("dl", { class: "ce-facts" }, rows.flatMap(([term, value]) => [el("dt", null, term), el("dd", null, value)])));
   }
@@ -369,19 +437,35 @@
     return isData() ? (state.dataOriginal.lastReviewed || "not recorded") : (headerValue(state.source.header, "LAST-REVIEWED") || "not recorded");
   }
 
+  /* The lines of the wording that make paragraphs or list items. */
+  function wordingLines(text) {
+    return String(text).replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/\s+$/, "")).filter((line) => line.trim());
+  }
+
+  function wordCount(text) {
+    return (String(text).match(/[^\s]+/g) || []).length;
+  }
+
   function submissionText() {
     const name = $("ce-name").value.trim();
     const title = $("ce-title").value.trim();
-    const reason = $("ce-reason").value.trim();
+    const reason = $("ce-reason").value.trim().replace(/\s*\n\s*/g, " ");
+    const info = versionInfo(state.section);
+    const head = [
+      START,
+      FORMAT,
+      `Section: ${state.section.title} (content/${state.section.file})`,
+      `Based on version: ${info.version || "not recorded"}`,
+      `Based on the version last reviewed: ${lastReviewed()}`,
+      `From: ${name}, ${title}`,
+      `Date: ${today()}`,
+      `Effective date: ${$("ce-effective").value || "(not given)"}`,
+      `What changed and why: ${reason || "(not given)"}`
+    ];
     if (isData()) {
       const changes = kindOf().changes(state.dataOriginal, state.data);
       return [
-        START,
-        `Section: ${state.section.title} (content/${state.section.file})`,
-        `Based on the version last reviewed: ${lastReviewed()}`,
-        `From: ${name}, ${title}`,
-        `Date: ${today()}`,
-        `What changed and why: ${reason || "(not given)"}`,
+        ...head,
         "",
         "Changes:",
         ...changes.map((change) => `- ${change}`),
@@ -391,16 +475,14 @@
         TEXT_END
       ].join("\n");
     }
+    const lines = wordingLines($("ce-text").value);
     return [
-      START,
-      `Section: ${state.section.title} (content/${state.section.file})`,
-      `Based on the version last reviewed: ${lastReviewed()}`,
-      `From: ${name}, ${title}`,
-      `Date: ${today()}`,
-      `What changed and why: ${reason || "(not given)"}`,
+      ...head,
+      `Paragraphs and list items: ${lines.length}`,
+      `Words: ${wordCount(lines.join(" "))}`,
       "",
       TEXT_START,
-      $("ce-text").value.trim(),
+      lines.join("\n\n"),
       TEXT_END
     ].join("\n");
   }
@@ -421,6 +503,7 @@
     }
     if (!$("ce-name").value.trim()) return { ok: false, focus: $("ce-name"), message: "Type your name, so the reviewer knows who sent the change." };
     if (!$("ce-title").value.trim()) return { ok: false, focus: $("ce-title"), message: "Type your title or office." };
+    if (!isRealDate($("ce-effective").value)) return { ok: false, focus: $("ce-effective"), message: "Choose the effective date: the first day this change should appear in syllabi." };
     return { ok: true };
   }
 
@@ -496,21 +579,110 @@
 
   /* ---------------- For the reviewer ---------------- */
 
+  /*
+   * Format 2: lines are separated by blank lines. A line an email program wrapped shows up
+   * as two or more lines with no blank line between them; join them again. A line that
+   * starts with a list marker always starts a new item.
+   */
+  function joinWrappedLines(wording) {
+    const marker = window.SCTCC.contentText.LIST_MARKER;
+    const out = [];
+    wording.split(/\n[ \t]*\n+/).forEach((chunk) => {
+      chunk.split("\n").forEach((line, index) => {
+        if (!line.trim()) return;
+        if (index === 0 || marker.test(line) || /^\s*\\/.test(line)) out.push(line.replace(/\s+$/, ""));
+        else out[out.length - 1] += ` ${line.trim()}`;
+      });
+    });
+    return out.join("\n");
+  }
+
+  /* An email program that wraps long lines puts line breaks inside the JSON text; they were spaces. */
+  function joinWrappedJson(text) {
+    let out = "";
+    let inString = false;
+    for (let index = 0; index < text.length; index += 1) {
+      const character = text[index];
+      if (inString && character === "\\") { out += character + (text[index + 1] || ""); index += 1; continue; }
+      if (character === "\"") inString = !inString;
+      if (inString && character === "\n") { out += out.endsWith(" ") ? "" : " "; continue; }
+      out += character;
+    }
+    return out;
+  }
+
   function parseSubmission(text) {
-    const value = String(text || "").replace(/\r\n?/g, "\n");
+    const value = String(text || "").replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
     const startMarker = value.includes(DATA_START) ? DATA_START : TEXT_START;
     if (!value.includes(START) || !value.includes(startMarker) || !value.includes(TEXT_END)) return null;
-    const file = (/Section:.*\(content\/([a-z0-9-]+\.(?:html|json))\)/.exec(value) || [])[1];
-    const from = ((/From:\s*([^\n]*)/.exec(value) || [])[1] || "").trim();
-    const based = ((/Based on the version last reviewed:\s*([^\n]*)/.exec(value) || [])[1] || "").trim();
-    const wording = value.slice(value.indexOf(startMarker) + startMarker.length, value.indexOf(TEXT_END)).replace(/^\n+|\n+$/g, "");
-    return { file, from, based, wording, isData: startMarker === DATA_START };
+    /* The lines above the wording: "Key: value", where a wrapped value continues on the next line. */
+    const fields = {};
+    let lastKey = "";
+    value.slice(value.indexOf(START) + START.length, value.indexOf(startMarker)).split("\n").forEach((line) => {
+      const match = /^([A-Z][A-Za-z ]{1,40}):\s*(.*)$/.exec(line.trim());
+      if (match) { lastKey = match[1]; fields[lastKey] = match[2].trim(); }
+      else if (line.trim() && lastKey && !/^- /.test(line.trim()) && lastKey !== "Changes") fields[lastKey] = `${fields[lastKey]} ${line.trim()}`;
+    });
+    const formatTwo = /^2\b/.test(fields.Format || "");
+    const file = (/\(content\/([a-z0-9-]+\.(?:html|json))\)/.exec(fields.Section || "") || [])[1];
+    let wording = value.slice(value.indexOf(startMarker) + startMarker.length, value.indexOf(TEXT_END)).replace(/^\n+|\n+$/g, "");
+    const isDataChange = startMarker === DATA_START;
+    if (formatTwo && !isDataChange) wording = joinWrappedLines(wording);
+    if (formatTwo && isDataChange) wording = joinWrappedJson(wording);
+    const effective = (fields["Effective date"] || "").trim();
+    const reason = fields["What changed and why"] || "";
+    return {
+      file,
+      from: fields.From || "",
+      based: fields["Based on the version last reviewed"] || "",
+      basedVersion: fields["Based on version"] || "",
+      effectiveDate: ISO_DATE.test(effective) ? effective : "",
+      reason: reason === "(not given)" ? "" : reason,
+      expectedLines: Number(fields["Paragraphs and list items"]) || 0,
+      expectedWords: Number(fields.Words) || 0,
+      wording,
+      isData: isDataChange
+    };
   }
+
+  /* The fields at the bottom of the page follow the change the reviewer opened. */
+  function fillSenderFields(parsed) {
+    const [name, ...title] = parsed.from.split(",");
+    $("ce-name").value = (name || "").trim();
+    $("ce-title").value = title.join(",").trim();
+    $("ce-effective").value = parsed.effectiveDate;
+    $("ce-reason").value = parsed.reason;
+  }
+
+  /* Notes shared by wording and data changes: the version it was based on, the effective date. */
+  function reviewerNotes(section, parsed) {
+    const notes = [];
+    const current = versionInfo(section).version;
+    if (parsed.basedVersion && current && parsed.basedVersion !== current) {
+      notes.push(el("p", { class: "ce-label-warning" }, `Note: the change was based on version ${parsed.basedVersion}, but the current version is ${current}. Check that it doesn’t undo a newer change.`));
+    } else if (!parsed.basedVersion && parsed.based && parsed.based !== lastReviewed()) {
+      notes.push(el("p", { class: "ce-label-warning" }, `Note: the change was based on the version reviewed ${parsed.based}, but the current file was reviewed ${lastReviewed()}. Check that it doesn’t undo a newer change.`));
+    }
+    if (!parsed.effectiveDate) {
+      notes.push(el("p", { class: "ce-label-warning" }, "The change has no effective date. Ask the sender, then enter it under Effective date in step 3."));
+    } else if (parsed.effectiveDate > today()) {
+      notes.push(el("p", null, `Effective ${formatDate(parsed.effectiveDate)}: merge the pull request on or after that date, so syllabi made before then keep the current version.`));
+    }
+    return notes;
+  }
+
+  function showDownloads(show) {
+    $("ce-download-file").hidden = !show;
+    $("ce-download-manifest").hidden = !show;
+  }
+
+  const DOWNLOAD_STEPS = "Choose Download the updated section file and Download the updated content-manifest.json. On GitHub, open the content folder, choose Add file → Upload files, upload both files together, and create a pull request. The content check fails if the manifest is left out. Any edits you make above, including the effective date, are included in the downloads.";
 
   async function openSubmission() {
     const result = $("ce-reviewer-result");
     const parsed = parseSubmission($("ce-submission").value);
-    $("ce-download-file").hidden = true;
+    showDownloads(false);
+    state.reviewerFile = null;
     if (!parsed || !parsed.file) {
       showResult(result, "This doesn’t look like a whole change. Paste everything from “SCTCC college content change” to “END OF CHANGE”.", true);
       return;
@@ -523,6 +695,7 @@
     $("ce-section").value = section.id;
     const loaded = await chooseSection(section.id, { force: true });
     if (!loaded) return;
+    fillSenderFields(parsed);
     if (section.kind) { openDataSubmission(section, parsed, result); return; }
     $("ce-text").value = parsed.wording;
     state.sentText = parsed.wording;
@@ -530,21 +703,24 @@
 
     const problems = contentText.check(parsed.wording, state.source);
     const errors = problems.filter((problem) => problem.level === "error");
-    const current = headerValue(state.source.header, "LAST-REVIEWED") || "not recorded";
-    const messages = [el("p", null, `Opened the change to ${section.title} from ${parsed.from || "an unnamed sender"}. Its changes are shown in step 3.`)];
-    if (parsed.based && parsed.based !== current) {
-      messages.push(el("p", { class: "ce-label-warning" }, `Note: the change was based on the version reviewed ${parsed.based}, but the current file was reviewed ${current}. Check that it doesn’t undo a newer change.`));
+    const messages = [el("p", null, `Opened the change to ${section.title} from ${parsed.from || "an unnamed sender"}. Its changes are shown in step 3.`), ...reviewerNotes(section, parsed)];
+    const lines = wordingLines(parsed.wording).length;
+    const words = wordCount(parsed.wording);
+    const damaged = (parsed.expectedLines && parsed.expectedLines !== lines) || (parsed.expectedWords && parsed.expectedWords !== words);
+    if (damaged) {
+      messages.push(el("p", { class: "ce-label-error" }, `The email changed this text: the sender’s change had ${parsed.expectedLines} paragraphs and list items and ${parsed.expectedWords} words, but this has ${lines} and ${words}. Open the .txt copy attached to the email instead, or ask the sender to attach one.`));
     }
-    if (errors.length) {
+    if (damaged) {
+      showDownloads(false);
+    } else if (errors.length) {
       messages.push(el("p", { class: "ce-label-error" }, `It has ${errors.length} problem${errors.length === 1 ? "" : "s"} to fix first (see Checks in step 2). Fix them, or ask the sender.`));
     } else {
-      const editedBy = parsed.from || "";
-      state.reviewerFile = { name: section.file, editedBy };
-      $("ce-download-file").hidden = false;
-      messages.push(el("p", null, `Choose Download the updated file, then upload it to the content folder on GitHub (Add file → Upload files) and create a pull request. Any edits you make above are included in the download.`));
-      if (section.pending) messages.push(el("p", { class: "ce-label-warning" }, `This section is marked "pending" in content-manifest.json. Remove "pending": true in the same pull request, or the new wording won’t appear.`));
+      state.reviewerFile = { name: section.file };
+      showDownloads(true);
+      messages.push(el("p", null, DOWNLOAD_STEPS));
+      if (section.pending) messages.push(el("p", null, "This section was waiting for its first college statement. The updated content-manifest.json no longer marks it pending, so the new wording appears once the pull request is merged."));
     }
-    showResult(result, messages, errors.length > 0);
+    showResult(result, messages, errors.length > 0 || damaged);
     $("ce-step3-title").scrollIntoView({ block: "start" });
   }
 
@@ -553,7 +729,7 @@
     try {
       data = JSON.parse(parsed.wording);
     } catch (error) {
-      showResult(result, "The dates or list in this change are damaged (an email program may have changed them). Ask the sender to save a copy of the change (.txt) and attach it instead.", true);
+      showResult(result, "The dates or list in this change are damaged (an email program may have changed them). Open the .txt copy attached to the email instead, or ask the sender to choose “Save a copy of my change” and attach it.", true);
       return;
     }
     const shapeOk = section.kind === "calendar" ? Array.isArray(data.terms) : Array.isArray(data.practices);
@@ -566,39 +742,106 @@
     state.sentText = currentValue();
     updateData();
     const errors = kindOf().check(state.data).filter((problem) => problem.level === "error");
-    const current = lastReviewed();
-    const messages = [el("p", null, `Opened the change to ${section.title} from ${parsed.from || "an unnamed sender"}. Its changes are listed in step 3.`)];
-    if (parsed.based && parsed.based !== current) {
-      messages.push(el("p", { class: "ce-label-warning" }, `Note: the change was based on the version reviewed ${parsed.based}, but the current file was reviewed ${current}. Check that it doesn’t undo a newer change.`));
-    }
+    const messages = [el("p", null, `Opened the change to ${section.title} from ${parsed.from || "an unnamed sender"}. Its changes are listed in step 3.`), ...reviewerNotes(section, parsed)];
     if (errors.length) {
       messages.push(el("p", { class: "ce-label-error" }, `It has ${errors.length} problem${errors.length === 1 ? "" : "s"} to fix first (see Checks in step 2). Fix them, or ask the sender.`));
     } else {
-      state.reviewerFile = { name: section.file, editedBy: parsed.from || "" };
-      $("ce-download-file").hidden = false;
-      messages.push(el("p", null, "Choose Download the updated file, then upload it to the content folder on GitHub (Add file → Upload files) and create a pull request. Any edits you make above are included in the download."));
+      state.reviewerFile = { name: section.file };
+      showDownloads(true);
+      messages.push(el("p", null, DOWNLOAD_STEPS));
     }
     showResult(result, messages, errors.length > 0);
     $("ce-step3-title").scrollIntoView({ block: "start" });
   }
 
-  function downloadUpdatedFile() {
-    if (!state.section || !state.reviewerFile) return;
-    if (isData()) {
-      if (kindOf().check(state.data).some((problem) => problem.level === "error")) {
-        showResult($("ce-reviewer-result"), "Fix the problems under Checks in step 2 before downloading the file.", true);
-        return;
-      }
-      downloadText(state.section.file, kindOf().toFile(state.data, { date: today(), editedBy: state.reviewerFile.editedBy }), "application/json;charset=utf-8");
-      return;
-    }
-    const errors = contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
+  /* What the reviewer publishes: the new version, the effective date, who sent it. */
+  function publication() {
+    const effectiveDate = $("ce-effective").value;
+    if (!isRealDate(effectiveDate)) return null;
+    const info = versionInfo(state.section);
+    const used = [info.version, ...historyFor(state.section.file).map((entry) => entry.version)].filter(Boolean);
+    const name = $("ce-name").value.trim();
+    const title = $("ce-title").value.trim();
+    return {
+      date: today(),
+      effectiveDate,
+      version: nextVersion(effectiveDate, used),
+      editedBy: [name, title].filter(Boolean).join(", "),
+      summary: $("ce-reason").value.trim().replace(/\s+/g, " ")
+    };
+  }
+
+  /* Checks before either download; returns the publication details or null. */
+  function readyToDownload() {
+    const box = $("ce-reviewer-result");
+    if (!state.section || !state.reviewerFile) return null;
+    const errors = isData()
+      ? kindOf().check(state.data).filter((problem) => problem.level === "error")
+      : contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
     if (errors.length) {
-      showResult($("ce-reviewer-result"), "Fix the problems under Checks in step 2 before downloading the file.", true);
+      showResult(box, "Fix the problems under Checks in step 2 before downloading the files.", true);
+      return null;
+    }
+    const details = publication();
+    if (!details) {
+      showResult(box, "Enter the effective date in step 3 before downloading the files.", true);
+      $("ce-effective").focus();
+      return null;
+    }
+    return details;
+  }
+
+  function downloadUpdatedFile() {
+    const details = readyToDownload();
+    if (!details) return;
+    if (isData()) {
+      downloadText(state.section.file, kindOf().toFile(state.data, details), "application/json;charset=utf-8");
       return;
     }
-    const built = contentText.toFile($("ce-text").value, state.source, { date: today(), editedBy: state.reviewerFile.editedBy });
+    const built = contentText.toFile($("ce-text").value, state.source, details);
     downloadText(state.section.file, built.file, "text/html;charset=utf-8");
+  }
+
+  /* content-manifest.json with the new version, the effective date, and a history entry. */
+  async function downloadUpdatedManifest() {
+    const details = readyToDownload();
+    if (!details) return;
+    let manifest;
+    try {
+      manifest = JSON.parse(await fetchText(config.manifestFile || "content-manifest.json"));
+    } catch (error) {
+      showResult($("ce-reviewer-result"), "content-manifest.json could not be loaded. Reload the page and try again.", true);
+      return;
+    }
+    const versionDate = details.date.replace(/-/g, ".");
+    const usedContentVersions = [manifest.contentVersion, ...(manifest.history || []).map((entry) => entry.contentVersion)];
+    let contentVersion = versionDate;
+    for (let n = 2; usedContentVersions.includes(contentVersion); n += 1) contentVersion = `${versionDate}-${n}`;
+    manifest.contentVersion = contentVersion;
+    manifest.lastUpdated = details.date;
+    if (state.section.kind) {
+      manifest.dataVersions = manifest.dataVersions || {};
+      manifest.dataVersions[state.section.file] = { version: details.version, effectiveDate: details.effectiveDate };
+    } else {
+      const entry = (manifest.sections || []).find((section) => section.file === state.section.file);
+      if (entry) {
+        entry.version = details.version;
+        entry.effectiveDate = details.effectiveDate;
+        delete entry.pending;
+      }
+    }
+    const record = {
+      contentVersion,
+      published: details.date,
+      file: state.section.file,
+      title: state.section.title,
+      version: details.version,
+      effectiveDate: details.effectiveDate
+    };
+    if (details.editedBy) record.editedBy = details.editedBy;
+    if (details.summary) record.summary = details.summary;
+    manifest.history = [record, ...(manifest.history || [])];
+    downloadText("content-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, "application/json;charset=utf-8");
   }
 
   /* ---------------- start-up ---------------- */
@@ -652,6 +895,14 @@
     $("ce-download-copy").addEventListener("click", downloadCopy);
     $("ce-open-submission").addEventListener("click", openSubmission);
     $("ce-download-file").addEventListener("click", downloadUpdatedFile);
+    $("ce-download-manifest").addEventListener("click", downloadUpdatedManifest);
+    $("ce-submission-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      $("ce-submission").value = await file.text();
+      event.target.value = "";
+      openSubmission();
+    });
     window.addEventListener("beforeunload", (event) => {
       if (hasUnsentEdits()) { event.preventDefault(); event.returnValue = ""; }
     });

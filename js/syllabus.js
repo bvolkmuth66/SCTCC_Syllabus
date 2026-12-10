@@ -824,6 +824,11 @@
         "College content version ", el("strong", null, manifest.contentVersion || "unknown"),
         ", last updated ", el("strong", null, manifest.lastUpdated || "unknown"),
         `. ${state.content.sections.filter((entry) => entry.fragment).length} of ${state.content.sections.filter((entry) => !entry.pending).length} sections loaded.`));
+      const latest = contentHistory()[0];
+      if (latest) {
+        panel.appendChild(el("p", null, "Latest change: ", el("strong", null, String(latest.title || latest.file || "")),
+          `, version ${latest.version || ""}, effective ${SCTCC.util.formatDate(latest.effectiveDate) || latest.effectiveDate || "date not recorded"}.`));
+      }
     }
 
     const academic = state.content.academicCalendar;
@@ -831,8 +836,8 @@
       const terms = academic.terms.map((term) => `${term.term} ${term.year}`).join(", ") || "none";
       const notes = {
         official: ["", academic.lastReviewed ? ` Last reviewed ${academic.lastReviewed}.` : ""],
-        published: ["Academic calendar: ", " Copied from the published academic calendar; not yet confirmed by Records & Registration."],
-        sample: ["Sample academic calendar: ", " These dates are samples until Records & Registration replaces them with the official calendar."]
+        published: ["Academic calendar: ", " Copied from the published academic calendar; terms are confirmed one at a time by Academic Affairs."],
+        sample: ["Sample academic calendar: ", " These dates are samples until Academic Affairs replaces them with the official calendar."]
       }[academic.status];
       panel.appendChild(el("p", { class: academic.status === "official" ? null : "notice notice-warning" },
         notes[0] ? el("strong", null, notes[0]) : null,
@@ -909,6 +914,12 @@
 
   function contentVersion() {
     return (state.content.manifest && state.content.manifest.contentVersion) || "";
+  }
+
+  /* Published changes to college content, newest first (content-manifest.json "history"). */
+  function contentHistory() {
+    const history = state.content.manifest && state.content.manifest.history;
+    return Array.isArray(history) ? history.filter((entry) => entry && typeof entry === "object") : [];
   }
 
   /* True when nothing has been entered yet. */
@@ -1078,6 +1089,7 @@
     markSaved,
     hasUnsavedChanges,
     contentVersion,
+    contentHistory,
     suggestedFileName,
     pdfTitle,
     runChecks,

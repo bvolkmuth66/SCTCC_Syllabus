@@ -13,9 +13,14 @@ Optional: CHROME_PATH=/path/to/chrome to use an installed Chrome instead.
 """
 import functools
 import http.server
+import json
 import os
+import shutil
 import socketserver
+import subprocess
 import sys
+import tempfile
+import textwrap
 import threading
 import traceback
 
@@ -37,8 +42,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def serve():
-    handler = functools.partial(QuietHandler, directory=ROOT)
+def serve(directory=ROOT):
+    handler = functools.partial(QuietHandler, directory=directory)
     server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -325,6 +330,7 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
 
     p.page.fill("#ce-name", "Pat Example")
     p.page.fill("#ce-title", "Academic Affairs")
+    p.page.fill("#ce-effective", "2027-01-04")
     submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
     assert "(content/academic-calendar.json)" in submission
     assert "- Fall 2026: marked Confirmed" in submission
@@ -341,7 +347,6 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
         reviewer.page.click("#ce-download-file")
     download = info.value
     assert download.suggested_filename == "academic-calendar.json"
-    import json
     data = json.loads(open(download.path(), encoding="utf-8").read())
     fall = next(term for term in data["terms"] if term["term"] == "Fall" and term["year"] == "2026")
     assert fall["lastDayToDrop"] == "2026-09-04" and fall["lastDayToWithdraw"] == "2026-11-06"
@@ -349,6 +354,12 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
     assert {"date": "2026-10-02", "label": "Faculty Development Day - No Classes"} in fall["noClassDates"]
     assert [d["date"] for d in fall["noClassDates"]] == sorted(d["date"] for d in fall["noClassDates"]), "no-class dates are sorted"
     assert data["lastEditedBy"].startswith("Pat Example, Academic Affairs")
+    assert data["version"] == "2027.01.04" and data["effectiveDate"] == "2027-01-04", "the dates file records its version"
+    with reviewer.page.expect_download() as info:
+        reviewer.page.click("#ce-download-manifest")
+    manifest = json.loads(open(info.value.path(), encoding="utf-8").read())
+    assert manifest["dataVersions"]["academic-calendar.json"] == {"version": "2027.01.04", "effectiveDate": "2027-01-04"}
+    assert manifest["history"][0]["title"] == "Important dates (academic calendar)"
     assert data["owner"].startswith("Academic Affairs")
     reviewer.close()
 
@@ -383,6 +394,231 @@ def ai_practices_editor_lists_changes(browser, base):
     p.page.wait_for_timeout(300)
     assert "Practice 3: Open: wording changed" in p.text("#ce-diff")
     p.close()
+
+
+# ---------- College Content Editor: wording, versions, publishing ----------
+
+def site_copy():
+    """A copy of the builder to publish changed content into; returns (folder, server, base)."""
+    folder = tempfile.mkdtemp(prefix="sctcc-site-")
+    shutil.copytree(ROOT, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "__pycache__", "tests"))
+    server, base = serve(folder)
+    return folder, server, base
+
+
+def content_check(folder):
+    run = subprocess.run(["node", os.path.join(folder, "scripts", "check-content.mjs")], capture_output=True, text=True)
+    return run.returncode, run.stdout
+
+
+def wording_page(browser, base, section_id):
+    p = EditorPage(browser, base)
+    p.page.select_option("#ce-section", section_id)
+    p.page.wait_for_function("document.querySelector('#ce-text').value.length > 0", timeout=10000)
+    p.page.wait_for_timeout(500)
+    return p
+
+
+@test
+def every_wording_section_round_trips_unchanged(browser, base):
+    p = EditorPage(browser, base)
+    results = p.page.evaluate("""async () => {
+        const T = window.SCTCC.contentText;
+        const manifest = await (await fetch('content/content-manifest.json')).json();
+        const norm = (html) => new DOMParser().parseFromString(`<body>${html.replace(/<!--[\\s\\S]*?-->/g, '')}</body>`, 'text/html')
+          .body.innerHTML.replace(/\\s+/g, ' ').replace(/> </g, '><').trim();
+        const out = [];
+        for (const section of manifest.sections) {
+          if (section.pending) continue;
+          const file = await (await fetch('content/' + section.file)).text();
+          const source = T.fromHtml(file);
+          out.push([section.file, norm(file) === norm(T.toFile(source.text, source, {}).file),
+            T.check(source.text, source).filter((problem) => problem.level === 'error').length]);
+        }
+        return out;
+    }""")
+    assert len(results) >= 20, results
+    changed = [name for name, same, _ in results if not same]
+    assert not changed, f"changed by a round trip: {changed}"
+    blocked = [name for name, _, errors in results if errors]
+    assert not blocked, f"current wording has errors: {blocked}"
+    p.close()
+
+
+@test
+def plain_text_rules_for_links_lists_bold_and_asterisks(browser, base):
+    p = EditorPage(browser, base)
+    convert = lambda text: p.page.evaluate("(t) => { const r = window.SCTCC.contentText; const s = { fields: [], classes: [] }; return [r.toHtml(t, s).html.replace(/\\s+/g, ' '), r.check(t, s).map((x) => x.level)]; }", text)
+    html, levels = convert("See the [grievance policy](https://www.sctcc.edu/S3.24 Complaint Grievance.pdf).")
+    assert 'href="https://www.sctcc.edu/S3.24%20Complaint%20Grievance.pdf"' in html and levels == ["warning"], (html, levels)
+    html, _ = convert("See [Title IX](https://en.wikipedia.org/wiki/Title_IX_(law)).")
+    assert 'href="https://en.wikipedia.org/wiki/Title_IX_(law)"' in html, html
+    html, _ = convert("2026. A year at the start of a line.")
+    assert html == "<p>2026. A year at the start of a line.</p>", html
+    html, _ = convert("\\1. Not a list.")
+    assert html == "<p>1. Not a list.</p>", html
+    html, levels = convert("Use **bold *and italic* inside**.")
+    assert html == "<p>Use <strong>bold <em>and italic</em> inside</strong>.</p>" and not levels, (html, levels)
+    html, levels = convert("*Note: grades are 5 * 3.")
+    assert html == "<p>*Note: grades are 5 * 3.</p>" and levels == ["warning"], (html, levels)
+    html, levels = convert("\\*Note on purpose.")
+    assert html == "<p>*Note on purpose.</p>" and not levels, (html, levels)
+    html, _ = convert("• Word bullet\n\to Word sub-bullet")
+    assert "<ul> <li>Word bullet <ul> <li>Word sub-bullet</li>" in html, html
+    back = p.page.evaluate("() => { const r = window.SCTCC.contentText; const s = r.fromHtml('<p><strong>bold <em>italic</em> bold</strong> and a * star</p><p>1. Not a list</p>'); return [s.text, r.toHtml(s.text, s).html]; }")
+    assert back[1] == "<p><strong>bold <em>italic</em> bold</strong> and a * star</p>\n<p>1. Not a list</p>", back
+    p.close()
+
+
+@test
+def wording_change_survives_email_and_publishes_with_version(browser, base):
+    folder, server, site = site_copy()
+    try:
+        p = wording_page(browser, site, "academic-integrity")
+        info = p.text("#ce-section-info")
+        assert "Version" in info and "2026.07" in info, info
+        text = p.page.input_value("#ce-text")
+        p.page.fill("#ce-text", text.replace("[here](", "[Complaint and grievance policy and procedure](").replace("procedure 3.24.1 ", ""))
+        p.page.fill("#ce-name", "Pat Example")
+        p.page.fill("#ce-title", "Campus Life")
+        p.page.fill("#ce-reason", "Descriptive link words.")
+        p.page.click("#ce-send")
+        assert "effective date" in p.text("#ce-send-result"), "the effective date is required"
+        assert p.page.evaluate("document.activeElement.id") == "ce-effective"
+        p.page.fill("#ce-effective", "2027-01-04")
+        submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
+        assert "Effective date: 2027-01-04" in submission and "Based on version: 2026.07" in submission
+        p.close()
+
+        # A plain-text email wraps long lines at 76 characters; the reviewer still gets the paragraphs.
+        wrap = lambda line: textwrap.fill(line, 76, break_long_words=False, break_on_hyphens=False)
+        wrapped = "\n".join(wrap(line) if len(line) > 76 else line for line in submission.split("\n"))
+        email = "Hello Brian,\r\n\r\n" + wrapped.replace("\n", "\r\n") + "\r\n\r\nThanks,\r\nPat"
+        r = EditorPage(browser, site)
+        r.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+        r.page.fill("#ce-submission", email)
+        r.page.click("#ce-open-submission")
+        r.page.wait_for_selector("#ce-reviewer-result:not([hidden])", timeout=10000)
+        r.page.wait_for_timeout(500)
+        result = r.text("#ce-reviewer-result")
+        assert r.page.is_visible("#ce-download-manifest"), result
+        assert "Effective January 4, 2027" in result and "email changed this text" not in result, result
+        assert r.page.eval_on_selector_all("#ce-preview p", "ps => ps.length") == 2, "wrapped lines are joined again"
+        assert r.page.input_value("#ce-effective") == "2027-01-04" and r.page.input_value("#ce-name") == "Pat Example"
+        with r.page.expect_download() as info:
+            r.page.click("#ce-download-file")
+        section_file = open(info.value.path(), encoding="utf-8").read()
+        assert "VERSION: 2027.01.04" in section_file and "EFFECTIVE: 2027-01-04" in section_file, section_file[:600]
+        assert "Complaint and grievance policy and procedure</a>" in section_file
+        with r.page.expect_download() as info:
+            r.page.click("#ce-download-manifest")
+        assert info.value.suggested_filename == "content-manifest.json"
+        manifest = json.loads(open(info.value.path(), encoding="utf-8").read())
+        r.close()
+
+        entry = next(section for section in manifest["sections"] if section["id"] == "academic-integrity")
+        assert entry["version"] == "2027.01.04" and entry["effectiveDate"] == "2027-01-04", entry
+        latest = manifest["history"][0]
+        assert latest["file"] == "academic-integrity.html" and latest["contentVersion"] == manifest["contentVersion"], latest
+        assert latest["editedBy"] == "Pat Example, Campus Life" and latest["summary"] == "Descriptive link words.", latest
+
+        # Uploading the section without the manifest fails the content check; both together pass.
+        open(os.path.join(folder, "content", "academic-integrity.html"), "w", encoding="utf-8").write(section_file)
+        code, output = content_check(folder)
+        assert code == 1 and "Upload the content-manifest.json" in output, output
+        open(os.path.join(folder, "content", "content-manifest.json"), "w", encoding="utf-8").write(json.dumps(manifest, indent=2) + "\n")
+        code, output = content_check(folder)
+        assert code == 0, output
+
+        # The builder shows the new wording, and a syllabus saved before the change says what changed.
+        b = Page(browser, site)
+        b.page.click("[data-start='sample']")
+        b.page.wait_for_timeout(800)
+        assert b.page.get_by_role("link", name="Complaint and grievance policy and procedure").count() == 1
+        warning = b.page.evaluate("""async () => {
+            const manifest = await (await fetch('content/content-manifest.json')).json();
+            const old = SCTCC.createExportEnvelope(SCTCC.createEmptySyllabusData(), '2026.11');
+            return SCTCC.validateSyllabusData(old, { currentContentVersion: manifest.contentVersion, contentHistory: manifest.history }).warnings.join(' ');
+        }""")
+        status = b.page.text_content("#builder-status-body")
+        assert "Latest change: Academic Integrity, version 2027.01.04, effective January 4, 2027" in status, status
+        assert "Changed: Academic Integrity (effective January 4, 2027)" in warning, warning
+        b.close()
+
+        # Opened again, the editor shows the new version and the change history.
+        again = wording_page(browser, site, "academic-integrity")
+        info = again.text("#ce-section-info")
+        assert "2027.01.04, effective January 4, 2027" in info and "Descriptive link words." in info, info
+        again.close()
+    finally:
+        server.shutdown()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@test
+def reviewer_opens_the_attached_txt_copy(browser, base):
+    p = wording_page(browser, base, "diversity-statement")
+    p.page.fill("#ce-text", p.page.input_value("#ce-text") + "\nA new closing sentence.")
+    p.page.fill("#ce-name", "Pat Example")
+    p.page.fill("#ce-title", "Diversity Office")
+    p.page.fill("#ce-effective", "2027-01-04")
+    with p.page.expect_download() as info:
+        p.page.click("#ce-download-copy")
+    copy = os.path.join(tempfile.mkdtemp(prefix="sctcc-change-"), info.value.suggested_filename)
+    info.value.save_as(copy)
+    p.close()
+    r = EditorPage(browser, base)
+    r.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+    r.page.set_input_files("#ce-submission-file", copy)
+    r.page.wait_for_selector("#ce-download-file:not([hidden])", timeout=10000)
+    assert "A new closing sentence." in r.page.input_value("#ce-text")
+    r.close()
+
+
+@test
+def damaged_email_is_caught_before_download(browser, base):
+    p = wording_page(browser, base, "diversity-statement")
+    p.page.fill("#ce-text", p.page.input_value("#ce-text") + "\nAdded sentence.")
+    p.page.fill("#ce-name", "Pat Example")
+    p.page.fill("#ce-title", "Diversity Office")
+    p.page.fill("#ce-effective", "2027-01-04")
+    submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
+    p.close()
+    # Paragraph breaks lost: two paragraphs run together.
+    damaged = submission.replace("\n\nAdded sentence.", "\nAdded sentence.")
+    r = EditorPage(browser, base)
+    r.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+    r.page.fill("#ce-submission", damaged)
+    r.page.click("#ce-open-submission")
+    r.page.wait_for_timeout(1200)
+    assert "email changed this text" in r.text("#ce-reviewer-result")
+    assert r.page.is_hidden("#ce-download-file")
+    r.close()
+
+
+@test
+def confirmed_term_is_confirmed_in_the_builder(browser, base):
+    folder, server, site = site_copy()
+    try:
+        path = os.path.join(folder, "content", "academic-calendar.json")
+        data = json.load(open(path, encoding="utf-8"))
+        assert data["status"] == "published"
+        for term in data["terms"]:
+            term["verified"] = term["term"] == "Spring" and term["year"] == "2027"
+        json.dump(data, open(path, "w", encoding="utf-8"), indent=2)
+        b = Page(browser, site)
+        b.page.click("[data-start='sample']")
+        b.page.wait_for_timeout(800)
+        b.page.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+        box = b.page.inner_text("#fill-college-dates >> xpath=ancestor::div[contains(@class,'notice')]")
+        assert "College dates for Spring 2027" in box and "not yet confirmed" not in box, box
+        b.page.get_by_role("button", name="Save as PDF").first.click()
+        b.page.wait_for_timeout(600)
+        assert "Spring 2027 have not yet been confirmed" not in b.page.inner_text("#print-dialog")
+        b.close()
+    finally:
+        server.shutdown()
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # ---------- runner ----------
