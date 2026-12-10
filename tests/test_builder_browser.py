@@ -15,6 +15,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import shutil
 import socketserver
 import subprocess
@@ -701,6 +702,76 @@ def content_editor_help_tooltips_report_link_and_https(browser, base):
     p.page.wait_for_timeout(500)
     assert p.page.locator("#ce-preview a[href='https://www.sctcc.edu/help']").count() == 1, p.page.inner_html("#ce-preview")
     assert "http://" not in p.text("#ce-checks")
+    assert not p.errors, p.errors
+    p.close()
+
+
+@test
+def owner_records_a_review_date_without_the_editor(browser, base):
+    folder, server, site = site_copy()
+    try:
+        p = wording_page(browser, site, "turnitin")
+        original = p.page.input_value("#ce-text")
+        p.page.check("#ce-mode-review")
+        assert p.page.is_visible("#ce-reviewed") and not p.page.is_visible("#ce-text"), "a date instead of the editing box"
+        assert not p.page.is_visible("#ce-effective") and not p.page.is_visible("#ce-diff")
+        assert p.page.is_visible("#ce-preview"), "the current wording is still shown to read"
+        p.page.fill("#ce-reviewed", "2026-12-09")
+        p.page.fill("#ce-name", "Pat Example")
+        p.page.fill("#ce-title", "Academic Affairs")
+        p.page.click("#ce-send")
+        p.page.wait_for_timeout(500)
+        mailto = p.page.evaluate("window.SCTCC.contentEditor.lastMailto()")
+        assert "reviewed%2C%20no%20change" in mailto, mailto[:200]
+        submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
+        assert "Review only: yes" in submission and "Date reviewed: 2026-12-09" in submission, submission
+        p.close()
+
+        r = EditorPage(browser, site)
+        r.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+        r.page.fill("#ce-submission", submission)
+        r.page.click("#ce-open-submission")
+        r.page.wait_for_timeout(800)
+        assert "no change" in r.text("#ce-reviewer-result")
+        assert r.page.is_visible("#ce-download-file") and not r.page.is_visible("#ce-download-manifest")
+        assert r.page.input_value("#ce-reviewed") == "2026-12-09"
+        with r.page.expect_download() as info:
+            r.page.click("#ce-download-file")
+        saved = os.path.join(folder, "downloaded-turnitin.html")
+        info.value.save_as(saved)
+        before = open(os.path.join(folder, "content", "turnitin.html"), encoding="utf-8").read()
+        after = open(saved, encoding="utf-8").read()
+        assert "LAST-REVIEWED: 2026-12-09" in after and "REVIEWED: 2026-12-09 by Pat Example, Academic Affairs, no wording change" in after, after[:600]
+        body = lambda text: text.split("-->", 1)[1]
+        assert body(before) == body(after), "the wording is unchanged"
+        version = lambda text: re.search(r"VERSION:\s*(\S+)", text).group(1)
+        assert version(before) == version(after), "the version is unchanged"
+        assert not r.errors, r.errors
+        r.close()
+    finally:
+        server.shutdown()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@test
+def ai_policy_editor_starts_with_the_placeholder(browser, base):
+    p = wording_page(browser, base, "ai-policy")
+    text = p.page.input_value("#ce-text")
+    assert "written by an AI" in text, text
+    assert "placeholder" in p.text("#ce-section-info").lower()
+    assert not p.page.is_visible("#ce-mode-review"), "nothing to review yet"
+    assert "still the placeholder" in p.text("#ce-checks")
+    p.page.fill("#ce-name", "Pat Example")
+    p.page.fill("#ce-title", "Academic Affairs")
+    p.page.fill("#ce-effective", "2027-01-04")
+    p.page.click("#ce-send")
+    assert "problem" in p.text("#ce-send-result"), "the placeholder can't be sent"
+    p.page.fill("#ce-text", "SCTCC expects students to use AI tools honestly.")
+    p.page.wait_for_timeout(1000)
+    assert "still the placeholder" not in p.text("#ce-checks")
+    p.page.click("#ce-start-over")
+    p.page.wait_for_timeout(300)
+    assert "written by an AI" in p.page.input_value("#ce-text"), "Start over brings the placeholder back"
     assert not p.errors, p.errors
     p.close()
 

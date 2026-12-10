@@ -300,6 +300,12 @@
         ? header.replace(/(\n\s*)EDITED:[^\n]*/, `$1${note}`)
         : header.replace(/(\n\s*LAST-REVIEWED:[^\n]*)/, `$1\n  ${note}`);
     }
+    if (header && options && options.reviewedBy) {
+      const note = `REVIEWED: ${today} by ${options.reviewedBy}, no wording change`;
+      header = /\n\s*REVIEWED:[^\n]*/.test(header)
+        ? header.replace(/(\n\s*)REVIEWED:[^\n]*/, `$1${note}`)
+        : header.replace(/(\n\s*LAST-REVIEWED:[^\n]*)/, `$1\n  ${note}`);
+    }
     return { file: `${header ? `${header}\n` : ""}${converted.html}\n`, problems: converted.problems };
   }
 
