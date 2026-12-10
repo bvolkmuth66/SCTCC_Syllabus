@@ -222,7 +222,7 @@ window.SCTCC = window.SCTCC || {};
       const definition = entry.definition;
       if (entry.pending) {
         if (definition.instructorAddition === "aiPolicy" && !String(data.policies.aiPolicy || "").trim()) {
-          notices.push(finding(`The college “${definition.title}” statement is not written yet, so this section is left out of your syllabus. You can add your course’s own AI rules under College policies.`, "policies.aiPolicy"));
+          notices.push(finding(`The college “${definition.title}” statement is not written yet, so this section is left out of your syllabus. You can add your Course AI Policy under College policies.`, "policies.aiPolicy"));
         }
         return;
       }

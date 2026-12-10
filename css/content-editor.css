@@ -59,7 +59,8 @@ button {
 button:hover { background: var(--soft); }
 button.ce-primary { background: var(--sctcc-primary); color: #fff; }
 button.ce-primary:hover { background: var(--sctcc-primary-dark); }
-button.ce-quiet { border-color: var(--border-strong); color: var(--text); margin-left: auto; }
+button.ce-quiet { border-color: var(--border-strong); color: var(--text); }
+.ce-tip-wrap:has(> .ce-quiet) { margin-left: auto; }
 .ce-link-button { border: 0; padding: 0; min-height: 0; background: none; text-decoration: underline; font-weight: 700; }
 
 .ce-section-info { margin-top: 0.75rem; }
@@ -70,6 +71,30 @@ button.ce-quiet { border-color: var(--border-strong); color: var(--text); margin
 .ce-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.5rem; }
 .ce-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
 .ce-text-label { margin-top: 0.25rem; }
+
+/*
+ * Directions for each formatting button. They show on hover and on keyboard focus, stay
+ * while the pointer is over the directions themselves, and Esc hides them (WCAG 1.4.13).
+ */
+.ce-tip-wrap { position: relative; display: inline-block; }
+.ce-tip {
+  display: none; position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 0;
+  width: max-content; max-width: min(18rem, 80vw); padding: 0.5rem 0.7rem;
+  background: #1f2933; color: #fff; border-radius: 0.3rem; font-size: 0.9rem; font-weight: 400; line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.ce-tip-wrap:has(> .ce-quiet) .ce-tip { left: auto; right: 0; }
+.ce-tip-wrap:hover .ce-tip,
+.ce-tip-wrap:has(:focus-visible) .ce-tip { display: block; }
+.ce-tip-wrap.ce-tip-dismissed .ce-tip { display: none; }
+
+.ce-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+a.ce-report {
+  display: inline-block; padding: 0.45rem 0.9rem; border: 2px solid #fff; border-radius: 0.3rem;
+  color: #fff; font-weight: 700; text-decoration: none;
+}
+a.ce-report:hover { background: #fff; color: var(--sctcc-primary); }
+a.ce-report:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 .ce-help { margin: 0.6rem 0; }
 .ce-help summary { cursor: pointer; font-weight: 700; color: var(--sctcc-primary); }

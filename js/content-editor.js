@@ -1107,6 +1107,42 @@
       if (hasUnsentEdits()) { event.preventDefault(); event.returnValue = ""; }
     });
     $("ce-reviewer-name").textContent = reviewer.name || "the syllabus builder reviewer";
+    setUpTooltips();
+    setUpReportProblem();
+  }
+
+  /* Esc hides a formatting button's directions; they come back on the next hover or focus. */
+  function setUpTooltips() {
+    const wraps = Array.from(document.querySelectorAll(".ce-tip-wrap"));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") wraps.forEach((wrap) => wrap.classList.add("ce-tip-dismissed"));
+    });
+    wraps.forEach((wrap) => {
+      const show = () => wrap.classList.remove("ce-tip-dismissed");
+      wrap.addEventListener("mouseenter", show);
+      wrap.addEventListener("focusin", show);
+    });
+  }
+
+  /*
+   * "Report a problem": the content editor's own form if the config names one, otherwise
+   * the builder's feedback form, otherwise an email to the reviewer.
+   */
+  function setUpReportProblem() {
+    const link = $("ce-report-problem");
+    const form = [config.contentEditorProblemUrl, config.feedbackFormUrl]
+      .map((url) => String(url || "").trim())
+      .find((url) => /^https:\/\//.test(url));
+    if (form) {
+      link.href = form;
+    } else if (reviewer.email) {
+      link.href = `mailto:${reviewer.email}?subject=${encodeURIComponent("Problem with the College Content Editor")}`;
+      link.removeAttribute("target");
+      link.querySelector(".visually-hidden").remove();
+    } else {
+      return;
+    }
+    link.hidden = false;
   }
 
   bind();

@@ -453,6 +453,12 @@ def plain_text_rules_for_links_lists_bold_and_asterisks(browser, base):
     assert 'href="https://www.sctcc.edu/S3.24%20Complaint%20Grievance.pdf"' in html and levels == ["warning"], (html, levels)
     html, _ = convert("See [Title IX](https://en.wikipedia.org/wiki/Title_IX_(law)).")
     assert 'href="https://en.wikipedia.org/wiki/Title_IX_(law)"' in html, html
+    html, levels = convert("See [D2L training](http://www.sctcc.edu/d2l) and [Accessibility](www.sctcc.edu/accessibility).")
+    assert 'href="https://www.sctcc.edu/d2l"' in html and 'href="https://www.sctcc.edu/accessibility"' in html and not levels, (html, levels)
+    html, levels = convert("Email [Accessibility Services](mailto:acc@sctcc.edu).")
+    assert 'href="mailto:acc@sctcc.edu"' in html and not levels, (html, levels)
+    _, levels = convert("See [the policy](policy page).")
+    assert "error" in levels, levels
     html, _ = convert("2026. A year at the start of a line.")
     assert html == "<p>2026. A year at the start of a line.</p>", html
     html, _ = convert("\\1. Not a list.")
@@ -541,8 +547,8 @@ def wording_change_survives_email_and_publishes_with_version(browser, base):
             return SCTCC.validateSyllabusData(old, { currentContentVersion: manifest.contentVersion, contentHistory: manifest.history }).warnings.join(' ');
         }""")
         status = b.page.text_content("#builder-status-body")
-        assert "Latest change: Academic Integrity, version 2027.01.04, effective January 4, 2027" in status, status
-        assert "Changed: Academic Integrity (effective January 4, 2027)" in warning, warning
+        assert "Latest change: College Academic Integrity Policy, version 2027.01.04, effective January 4, 2027" in status, status
+        assert "Changed: College Academic Integrity Policy (effective January 4, 2027)" in warning, warning
         b.close()
 
         # Opened again, the editor shows the new version and the change history.
@@ -653,6 +659,53 @@ def ai_rules_are_under_college_policies_right_after_the_college_policy(browser, 
 
 
 @test
+def college_and_course_policies_have_distinct_headings(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    heading = p.page.get_by_role("heading", name="College Academic Integrity Policy")
+    assert heading.count() == 1 and heading.inner_text().startswith("3."), heading.all_inner_texts()
+    assert p.page.locator("#editor-college-policies legend", has_text="College Academic Integrity Policy").count() == 1
+    assert p.page.locator("label[for='f-policies-aiPolicy']").text_content().strip().startswith("Course AI Policy"), p.page.locator("label[for='f-policies-aiPolicy']").text_content()
+    p.close()
+
+
+@test
+def content_editor_help_tooltips_report_link_and_https(browser, base):
+    p = wording_page(browser, base, "technical-support")
+    order = p.page.evaluate("""() => {
+        const help = document.getElementById('ce-format-help-box');
+        const box = document.getElementById('ce-text');
+        return [help.open, !!(help.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)];
+    }""")
+    assert order == [True, True], "How to format is open and above the editing box"
+    tip = p.page.locator("#ce-tip-bold")
+    assert not tip.is_visible()
+    p.page.hover("button[data-format='bold']")
+    assert tip.is_visible() and "Select words" in tip.inner_text(), "hover shows directions"
+    p.page.keyboard.press("Escape")
+    assert not tip.is_visible(), "Esc hides them"
+    p.page.mouse.move(5, 5)
+    p.page.focus("button[data-format='link']")
+    p.page.keyboard.press("Shift+Tab")
+    p.page.keyboard.press("Tab")
+    assert p.page.locator("#ce-tip-link").is_visible(), "keyboard focus shows directions"
+    for kind in ["bold", "italic", "bullet", "subbullet", "numbered", "link"]:
+        described = p.page.get_attribute(f"button[data-format='{kind}']", "aria-describedby")
+        assert described and p.page.locator(f"#{described}").inner_text().strip(), kind
+    report = p.page.locator("#ce-report-problem")
+    assert report.is_visible() and report.get_attribute("href").startswith("https://"), report.get_attribute("href")
+    assert "Report a problem" in report.inner_text()
+    text = p.page.input_value("#ce-text")
+    assert "http://" not in text, "the current wording already uses https"
+    p.page.fill("#ce-text", text + "\nSee [the help page](http://www.sctcc.edu/help).")
+    p.page.wait_for_timeout(500)
+    assert p.page.locator("#ce-preview a[href='https://www.sctcc.edu/help']").count() == 1, p.page.inner_html("#ce-preview")
+    assert "http://" not in p.text("#ce-checks")
+    assert not p.errors, p.errors
+    p.close()
+
+
+@test
 def ai_policy_shows_for_instructors_before_there_is_text(browser, base):
     p = Page(browser, base)
     p.start_blank()
@@ -677,6 +730,8 @@ def ai_policy_shows_for_instructors_before_there_is_text(browser, base):
     assert p.page.locator(".ai-policy-placeholder").count() == 0
     heading = p.page.get_by_role("heading", name="Artificial Intelligence (AI) Policy")
     assert heading.inner_text().startswith("3.5"), heading.inner_text()
+    course_heading = p.page.locator("h4", has_text="Course AI Policy")
+    assert course_heading.count() == 1 and course_heading.is_visible(), "the instructor's part has its own heading"
     stand_in = p.page.locator(".ai-policy-placeholder-text")
     assert stand_in.is_visible(), "the placeholder statement still leads 3.5 in the editing preview"
     p.page.emulate_media(media="print")
