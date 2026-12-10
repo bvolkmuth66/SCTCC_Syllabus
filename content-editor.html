@@ -139,7 +139,9 @@
         <button type="button" id="ce-open-submission">Open this change</button>
         <button type="button" id="ce-download-file" hidden>Download the updated section file</button>
         <button type="button" id="ce-download-manifest" hidden>Download the updated content-manifest.json</button>
+        <button type="button" id="ce-aasc" hidden>Prepare for AASC review (Word)</button>
       </div>
+      <div id="ce-aasc-result" class="ce-notice" role="status" hidden></div>
       <div id="ce-reviewer-result" class="ce-notice" role="status" hidden></div>
     </details>
   </main>
@@ -148,6 +150,7 @@
   <script src="js/content-loader.js"></script>
   <script src="js/content-text.js"></script>
   <script src="js/content-data-editor.js"></script>
+  <script src="js/docx-writer.js"></script>
   <script src="js/content-editor.js"></script>
 </body>
 </html>

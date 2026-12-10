@@ -597,6 +597,48 @@ def damaged_email_is_caught_before_download(browser, base):
 
 
 @test
+def aasc_review_makes_a_word_document_with_tracked_changes(browser, base):
+    import zipfile
+    p = wording_page(browser, base, "navigating-d2l")
+    text = p.page.input_value("#ce-text")
+    p.page.fill("#ce-text", text.replace("\n- ", "\n- A new first item\n- ", 1).replace("Briefly, these are", "These are") + "\nA new closing paragraph.")
+    p.page.fill("#ce-name", "Pat Example")
+    p.page.fill("#ce-title", "eLearning")
+    p.page.fill("#ce-effective", "2027-01-04")
+    p.page.fill("#ce-reason", "Clearer steps.")
+    submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
+    p.close()
+    r = EditorPage(browser, base)
+    r.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+    r.page.fill("#ce-submission", submission)
+    r.page.click("#ce-open-submission")
+    r.page.wait_for_selector("#ce-aasc:not([hidden])", timeout=10000)
+    with r.page.expect_download() as info:
+        r.page.click("#ce-aasc")
+    assert info.value.suggested_filename == "AASC review - Navigating D2L - effective 2027-01-04.docx"
+    path = os.path.join(tempfile.mkdtemp(prefix="sctcc-aasc-"), "review.docx")
+    info.value.save_as(path)
+    mailto = r.page.evaluate("window.SCTCC.contentEditor.lastAascMailto()")
+    assert mailto.startswith("mailto:magen.henry%40sctcc.edu?subject=AASC%20review%3A%20Navigating%20D2L"), mailto
+    assert "Drag the Word document" in r.text("#ce-aasc-result")
+    r.close()
+
+    with zipfile.ZipFile(path) as archive:
+        assert archive.testzip() is None
+        names = set(archive.namelist())
+        assert {"[Content_Types].xml", "word/document.xml", "word/styles.xml", "word/numbering.xml", "word/footer1.xml"} <= names, names
+        document = archive.read("word/document.xml").decode("utf-8")
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(document)  # well-formed
+    assert "<w:ins " in document and "<w:del " in document, "changes are Word tracked changes"
+    assert "A new first item" in document and "A new closing paragraph." in document
+    assert "{Accepted file formats}" in document, "fill-ins are shown by name"
+    assert "Clearer steps." in document and "Pat Example, eLearning" in document
+    assert "AASC decision" in document and "Curator approval" in document
+    assert '<w:pStyle w:val="Heading1"/>' in document and "<w:numPr>" in document, "real headings and lists"
+
+
+@test
 def confirmed_term_is_confirmed_in_the_builder(browser, base):
     folder, server, site = site_copy()
     try:

@@ -674,9 +674,11 @@
   function showDownloads(show) {
     $("ce-download-file").hidden = !show;
     $("ce-download-manifest").hidden = !show;
+    $("ce-aasc").hidden = !show;
+    if (!show) $("ce-aasc-result").hidden = true;
   }
 
-  const DOWNLOAD_STEPS = "Choose Download the updated section file and Download the updated content-manifest.json. On GitHub, open the content folder, choose Add file → Upload files, upload both files together, and create a pull request. The content check fails if the manifest is left out. Any edits you make above, including the effective date, are included in the downloads.";
+  const DOWNLOAD_STEPS = "If this section needs AASC review, choose Prepare for AASC review (Word) first, and publish after AASC approves. To publish, choose Download the updated section file and Download the updated content-manifest.json. On GitHub, open the content folder, choose Add file → Upload files, upload both files together, and create a pull request. The content check fails if the manifest is left out. Any edits you make above, including the effective date, are included in the downloads.";
 
   async function openSubmission() {
     const result = $("ce-reviewer-result");
@@ -844,6 +846,202 @@
     downloadText("content-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, "application/json;charset=utf-8");
   }
 
+  /* ---------------- AASC review (Word document for the AASC agenda) ---------------- */
+
+  /*
+   * One line of the plain text, as Word runs: list marker and level, then bold, italic,
+   * links (words followed by the address), and fill-ins ({Withdrawal date}), using the same
+   * conversion as the syllabus so the document matches what students will see.
+   */
+  function lineToRuns(line) {
+    const marker = contentText.LIST_MARKER.exec(line.replace(/\t/g, "    "));
+    const escaped = /^\s*\\(- |\* |• |\d{1,2}[.)] )/.test(line);
+    const list = marker && !escaped
+      ? { level: marker[1].length >= 2 ? Math.max(1, Math.round(marker[1].length / 4)) : 0, numbered: Boolean(marker[3]) }
+      : null;
+    const bare = list ? marker[4] : line.trim().replace(/^\\(?=[-•\d])/, "");
+    const html = contentText.toHtml(bare.replace(/^(\d{1,2}[.)] |- |\* |• )/, "\\$1"), state.source).html;
+    const holder = document.createElement("div");
+    holder.append(sanitize(html));
+    const parts = [];
+    (function walk(node, style) {
+      node.childNodes.forEach((child) => {
+        if (child.nodeType === Node.TEXT_NODE) { parts.push({ text: child.nodeValue, ...style }); return; }
+        if (child.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = child.tagName.toLowerCase();
+        if (child.hasAttribute("data-field")) {
+          const field = (state.source.fields || []).find((candidate) => candidate.key === child.getAttribute("data-field"));
+          parts.push({ text: `{${field ? field.label : child.getAttribute("data-field")}}`, ...style, italic: true });
+        } else if (tag === "a") {
+          walk(child, style);
+          parts.push({ text: ` (${child.getAttribute("href") || ""})`, ...style });
+        } else {
+          walk(child, { ...style, bold: style.bold || tag === "strong" || tag === "b", italic: style.italic || tag === "em" || tag === "i" });
+        }
+      });
+    })(holder.querySelector("p") || holder, {});
+    const text = parts.map((part) => part.text).join("").replace(/\s+/g, " ").trim();
+    return { list, parts, text };
+  }
+
+  /* Paragraphs of the current and proposed wording, matched line by line (longest common subsequence). */
+  function lineOperations(before, after) {
+    const a = wordingLines(before);
+    const b = wordingLines(after);
+    const table = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+    for (let i = a.length - 1; i >= 0; i -= 1) {
+      for (let j = b.length - 1; j >= 0; j -= 1) {
+        table[i][j] = a[i].trim() === b[j].trim() ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+      }
+    }
+    const ops = [];
+    let i = 0;
+    let j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i].trim() === b[j].trim()) { ops.push({ type: "same", line: b[j] }); i += 1; j += 1; }
+      else if (j < b.length && (i >= a.length || table[i][j + 1] >= table[i + 1][j])) { ops.push({ type: "ins", line: b[j] }); j += 1; }
+      else { ops.push({ type: "del", line: a[i] }); i += 1; }
+    }
+    /* A run of deleted lines next to a run of inserted lines: pair them as edited paragraphs. */
+    const out = [];
+    for (let k = 0; k < ops.length;) {
+      if (ops[k].type === "same") { out.push(ops[k]); k += 1; continue; }
+      const dels = [];
+      const ins = [];
+      while (k < ops.length && ops[k].type !== "same") { (ops[k].type === "del" ? dels : ins).push(ops[k].line); k += 1; }
+      const pairs = Math.min(dels.length, ins.length);
+      for (let n = 0; n < pairs; n += 1) out.push({ type: "edit", before: dels[n], line: ins[n] });
+      dels.slice(pairs).forEach((line) => out.push({ type: "del", line }));
+      ins.slice(pairs).forEach((line) => out.push({ type: "ins", line }));
+    }
+    return out;
+  }
+
+  function addLine(doc, info, parts, mark, listState) {
+    if (info.list) {
+      const newList = info.list.numbered && info.list.level === 0 && !listState.inNumbered;
+      listState.inNumbered = info.list.numbered && info.list.level === 0 ? true : listState.inNumbered;
+      doc.listItem(parts, { level: info.list.level, numbered: info.list.numbered, newList, mark });
+    } else {
+      listState.inNumbered = false;
+      doc.paragraph(parts, { mark });
+    }
+  }
+
+  function aascDocument() {
+    const section = state.section;
+    const info = versionInfo(section);
+    const placements = (state.manifest && state.manifest.placements) || {};
+    const effective = $("ce-effective").value;
+    const from = [$("ce-name").value.trim(), $("ce-title").value.trim()].filter(Boolean).join(", ");
+    const reason = $("ce-reason").value.trim();
+    const owner = section.kind ? (state.dataOriginal.owner || "Academic Affairs (to be confirmed)") : (section.owner || headerValue(state.source.header, "OWNER") || "To be confirmed");
+    const where = section.kind
+      ? (section.kind === "calendar" ? "Every syllabus: course dates, drop and withdraw dates, and no-class days" : "The course AI statement (section 3.5), when an instructor starts from a practice")
+      : (placements[section.placement] || section.placement || "");
+    const doc = SCTCC.docx.create({
+      title: `AASC review: ${section.title}`,
+      author: reviewer.name || "SCTCC Syllabus Builder",
+      footer: `SCTCC college syllabus content · ${section.title} · prepared ${formatDate(today())}`
+    });
+    doc.title("AASC Review: College Syllabus Content");
+    doc.subtitle(section.title);
+    doc.table([
+      ["College section", section.title],
+      ["Where it appears", where],
+      ["In every syllabus?", section.kind ? "Yes" : (section.required ? "Yes, required" : "Only when an instructor turns it on")],
+      ["Curator / owner", owner],
+      ["Current version", info.version ? `${info.version}${info.effectiveDate ? `, effective ${formatDate(info.effectiveDate)}` : ""}` : "Not recorded"],
+      ["Proposed effective date", effective ? formatDate(effective) : "Not given"],
+      ["Proposed by", from || "Not given"],
+      ["Reason for the change", reason || "Not given"],
+      ["Curator approval", "Name: ______________________   Date: ____________"],
+      ["Prepared for AASC by", `${reviewer.name || "The syllabus builder reviewer"}, ${formatDate(today())}`]
+    ]);
+
+    if (isData()) {
+      doc.heading("Proposed changes", 1);
+      const changes = kindOf().changes(state.dataOriginal, state.data);
+      if (changes.length) changes.forEach((change) => doc.listItem([{ text: change }], { level: 0 }));
+      else doc.paragraph([{ text: "No changes." }]);
+    } else {
+      doc.heading("Proposed changes", 1);
+      doc.note("Shown as Word tracked changes: inserted words are underlined and deleted words are struck through. In Word, Review → Accept or Reject applies a change.");
+      const listState = { inNumbered: false };
+      lineOperations(state.original, $("ce-text").value).forEach((op) => {
+        const now = lineToRuns(op.line);
+        if (op.type === "same") { addLine(doc, now, now.parts, null, listState); return; }
+        if (op.type === "ins") { addLine(doc, now, now.parts.map((part) => ({ ...part, ins: true })), "ins", listState); return; }
+        if (op.type === "del") { addLine(doc, now, now.parts.map((part) => ({ ...part, del: true })), "del", listState); return; }
+        const was = lineToRuns(op.before);
+        const parts = diffWords(was.text, now.text).map((part) => ({ text: part.text, ins: part.type === "ins", del: part.type === "del" }));
+        addLine(doc, now, parts, null, listState);
+      });
+
+      doc.heading("Proposed wording, as it will appear in syllabi", 1);
+      const cleanState = { inNumbered: false };
+      wordingLines($("ce-text").value).forEach((line) => {
+        const now = lineToRuns(line);
+        addLine(doc, now, now.parts, null, cleanState);
+      });
+      if ((state.source.fields || []).length) {
+        doc.note(`Words in curly brackets, such as {${state.source.fields[0].label}}, are filled in from each instructor’s syllabus.`);
+      }
+    }
+
+    doc.heading("AASC decision", 1);
+    ["☐ Approved as written", "☐ Approved with changes (describe below)", "☐ Not approved", "☐ Tabled to a later meeting"].forEach((text) => doc.paragraph([{ text }]));
+    doc.paragraph([{ text: "Meeting date: ____________________" }]);
+    doc.paragraph([{ text: "Notes:" }]);
+    return doc;
+  }
+
+  function aascFileName() {
+    const effective = $("ce-effective").value || today();
+    return `AASC review - ${state.section.title.replace(/[\\/:*?"<>|]/g, "")} - effective ${effective}.docx`;
+  }
+
+  let lastAascMailto = "";
+
+  function prepareAascReview() {
+    const box = $("ce-aasc-result");
+    if (!state.section) return;
+    const errors = isData()
+      ? kindOf().check(state.data).filter((problem) => problem.level === "error")
+      : contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
+    if (errors.length) { showResult(box, "Fix the problems under Checks in step 2 first.", true); return; }
+    if (currentValue() === originalValue()) { showResult(box, "There are no changes to send to AASC.", true); return; }
+    if (!isRealDate($("ce-effective").value)) {
+      showResult(box, "Enter the proposed effective date in step 3 first.", true);
+      $("ce-effective").focus();
+      return;
+    }
+    const fileName = aascFileName();
+    const url = URL.createObjectURL(aascDocument().toBlob());
+    const link = el("a", { href: url, download: fileName });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+    const coordinator = config.aascCoordinator || { name: "", email: "" };
+    const first = (coordinator.name || "").split(" ")[0];
+    const effective = formatDate($("ce-effective").value);
+    const from = [$("ce-name").value.trim(), $("ce-title").value.trim()].filter(Boolean).join(", ");
+    const subject = `AASC review: ${state.section.title} (effective ${effective})`;
+    const body = `${first ? `Hello ${first},` : "Hello,"}\n\nPlease add this proposed change to the college syllabus section "${state.section.title}" to the next AASC agenda and the AASC Teams page.\n\nProposed by: ${from || "not given"}\nProposed effective date: ${effective}\n\nThe Word document is attached: ${fileName}\n[Drag the downloaded file into this message before sending.]\n\nThank you,\n${reviewer.name || ""}\n`;
+    lastAascMailto = `mailto:${encodeURIComponent(coordinator.email || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = lastAascMailto;
+    showResult(box, [
+      el("p", null, el("strong", null, `Saved “${fileName}” to your Downloads folder.`)),
+      el("ol", null,
+        el("li", null, `Your email program should open a message to ${coordinator.name || "the AASC coordinator"}.`),
+        el("li", null, "Drag the Word document from your Downloads folder into the message, then send it."),
+        el("li", null, "After AASC approves, come back here, open the same change, and download the files to publish it.")),
+      coordinator.email ? el("p", null, "No email opened? Write to ", el("a", { href: `mailto:${coordinator.email}` }, coordinator.email), " and attach the document.") : null
+    ], false);
+  }
+
   /* ---------------- start-up ---------------- */
 
   function bind() {
@@ -896,6 +1094,7 @@
     $("ce-open-submission").addEventListener("click", openSubmission);
     $("ce-download-file").addEventListener("click", downloadUpdatedFile);
     $("ce-download-manifest").addEventListener("click", downloadUpdatedManifest);
+    $("ce-aasc").addEventListener("click", prepareAascReview);
     $("ce-submission-file").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -912,5 +1111,5 @@
   bind();
   loadManifest();
 
-  window.SCTCC.contentEditor = { parseSubmission, diffWords, lastMailto: () => lastMailto, submissionText: () => (state.section ? submissionText() : "") };
+  window.SCTCC.contentEditor = { parseSubmission, diffWords, lastMailto: () => lastMailto, lastAascMailto: () => lastAascMailto, submissionText: () => (state.section ? submissionText() : "") };
 })();
