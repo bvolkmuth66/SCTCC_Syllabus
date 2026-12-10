@@ -66,31 +66,39 @@
       <div class="ce-columns" id="ce-text-area">
         <div class="ce-edit-column">
           <details class="ce-help" id="ce-format-help-box" open>
-            <summary>How to format</summary>
+            <summary>How to edit</summary>
             <div id="ce-format-help">
               <ul>
-                <li>Each line is its own paragraph. Press Enter for a new paragraph.</li>
-                <li>A line starting with <code>- </code> is a bullet. Four spaces before it make a sub-bullet. <code>1. </code> starts a numbered list.</li>
-                <li><code>**words**</code> are bold, <code>*words*</code> are italic. Select words and use the buttons. Point to a button, or tab to it, to see what it does.</li>
-                <li>Links are written <code>[words people click](https://address)</code>. Use the Link button. Every link is made secure (<code>https://</code>) for you.</li>
-                <li>Words in curly brackets, like <code>{Withdrawal date}</code>, are filled in from each instructor’s syllabus. Keep them as they are.</li>
+                <li>Type and edit as you would in Word. Press Enter for a new paragraph.</li>
+                <li>Select words, then choose <strong>Bold</strong>, <em>Italic</em>, or <strong>Link…</strong>. Point to a button, or tab to it, to see what it does.</li>
+                <li>Choose <strong>Bullet list</strong> or <strong>Numbered list</strong> to start a list; <strong>Sub-bullet</strong> moves a bullet in under the one above.</li>
+                <li>Pasting from Word or a web page keeps bold, italic, links, and lists. Colors, fonts, and sizes are left out on purpose.</li>
+                <li>Highlighted tags like <span class="ce-fill-in">[Withdrawal date]</span> are filled in from each instructor’s syllabus. Keep them where they are.</li>
               </ul>
             </div>
           </details>
 
-          <div class="ce-toolbar" role="toolbar" aria-label="Formatting" aria-controls="ce-text">
-            <span class="ce-tip-wrap"><button type="button" data-format="bold" aria-keyshortcuts="Control+B" aria-describedby="ce-tip-bold"><strong>Bold</strong></button><span class="ce-tip" id="ce-tip-bold" role="tooltip">Select words, then choose Bold (Ctrl+B; on a Mac, Command+B). Adds ** on each side: **words**.</span></span>
-            <span class="ce-tip-wrap"><button type="button" data-format="italic" aria-keyshortcuts="Control+I" aria-describedby="ce-tip-italic"><em>Italic</em></button><span class="ce-tip" id="ce-tip-italic" role="tooltip">Select words, then choose Italic (Ctrl+I; on a Mac, Command+I). Adds * on each side: *words*.</span></span>
-            <span class="ce-tip-wrap"><button type="button" data-format="bullet" aria-describedby="ce-tip-bullet">Bullet list</button><span class="ce-tip" id="ce-tip-bullet" role="tooltip">Put the cursor in a line, or select several lines, then choose Bullet list. Each line starts with “- ”.</span></span>
-            <span class="ce-tip-wrap"><button type="button" data-format="subbullet" aria-describedby="ce-tip-subbullet">Sub-bullet</button><span class="ce-tip" id="ce-tip-subbullet" role="tooltip">Use on a line under a bullet. It indents the line four spaces so it is a bullet inside the bullet above.</span></span>
-            <span class="ce-tip-wrap"><button type="button" data-format="numbered" aria-describedby="ce-tip-numbered">Numbered list</button><span class="ce-tip" id="ce-tip-numbered" role="tooltip">Put the cursor in a line, or select several lines, then choose Numbered list. Lines are numbered 1., 2., 3. in order.</span></span>
-            <span class="ce-tip-wrap"><button type="button" data-format="link" aria-keyshortcuts="Control+K" aria-describedby="ce-tip-link">Link…</button><span class="ce-tip" id="ce-tip-link" role="tooltip">Select the words people will click, then choose Link (Ctrl+K; on a Mac, Command+K) and paste the web address. It is written [words](https://address).</span></span>
+          <div class="ce-toolbar" role="toolbar" aria-label="Formatting" aria-controls="ce-rich">
+            <span class="ce-tip-wrap"><button type="button" data-format="bold" aria-keyshortcuts="Control+B" aria-describedby="ce-tip-bold"><strong>Bold</strong></button><span class="ce-tip" id="ce-tip-bold" role="tooltip">Select words, then choose Bold (Ctrl+B; on a Mac, Command+B). Choose it again to undo.</span></span>
+            <span class="ce-tip-wrap"><button type="button" data-format="italic" aria-keyshortcuts="Control+I" aria-describedby="ce-tip-italic"><em>Italic</em></button><span class="ce-tip" id="ce-tip-italic" role="tooltip">Select words, then choose Italic (Ctrl+I; on a Mac, Command+I). Choose it again to undo.</span></span>
+            <span class="ce-tip-wrap"><button type="button" data-format="bullet" aria-describedby="ce-tip-bullet">Bullet list</button><span class="ce-tip" id="ce-tip-bullet" role="tooltip">Put the cursor in a paragraph, or select several, then choose Bullet list. Choose it again to turn the bullets back into paragraphs.</span></span>
+            <span class="ce-tip-wrap"><button type="button" data-format="subbullet" aria-describedby="ce-tip-subbullet">Sub-bullet</button><span class="ce-tip" id="ce-tip-subbullet" role="tooltip">Put the cursor in a bullet below another bullet, then choose Sub-bullet to move it in under the one above.</span></span>
+            <span class="ce-tip-wrap"><button type="button" data-format="numbered" aria-describedby="ce-tip-numbered">Numbered list</button><span class="ce-tip" id="ce-tip-numbered" role="tooltip">Put the cursor in a paragraph, or select several, then choose Numbered list. The numbers fill in by themselves.</span></span>
+            <span class="ce-tip-wrap"><button type="button" data-format="link" aria-keyshortcuts="Control+K" aria-describedby="ce-tip-link">Link…</button><span class="ce-tip" id="ce-tip-link" role="tooltip">Select the words people will click, then choose Link (Ctrl+K; on a Mac, Command+K) and paste the web address. To remove a link, put the cursor in it and choose Link, then clear the address.</span></span>
             <span class="ce-tip-wrap"><button type="button" id="ce-start-over" class="ce-quiet" aria-describedby="ce-tip-start-over">Start over</button><span class="ce-tip" id="ce-tip-start-over" role="tooltip">Throws away your edits and brings back the current college wording. Nothing has been sent until step 3.</span></span>
           </div>
 
-          <label for="ce-text" class="ce-text-label">Wording of <span id="ce-text-title">the section</span></label>
-          <textarea id="ce-text" rows="18" spellcheck="true" aria-describedby="ce-format-help"></textarea>
+          <p class="ce-text-label" id="ce-rich-label">Wording of <span id="ce-text-title">the section</span></p>
+          <div id="ce-rich" class="ce-rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ce-rich-label" aria-describedby="ce-format-help" spellcheck="true"></div>
 
+          <div class="ce-codes" id="ce-codes-area">
+            <label class="ce-check"><input type="checkbox" id="ce-codes"> Show the formatting codes instead (for experienced editors)</label>
+            <div id="ce-codes-box" hidden>
+              <p class="cd-hint" id="ce-codes-hint">Codes: <code>**bold**</code>, <code>*italic*</code>, <code>[link words](https://address)</code>, <code>- </code> for a bullet (four spaces first for a sub-bullet), <code>1. </code> for a numbered item, and fill-ins in curly brackets, such as <code>{Withdrawal date}</code>. Each line is a paragraph.</p>
+              <label for="ce-text" class="visually-hidden">Wording, with formatting codes</label>
+              <textarea id="ce-text" rows="18" spellcheck="true" aria-describedby="ce-codes-hint"></textarea>
+            </div>
+          </div>
 
           <div class="ce-checks" aria-labelledby="ce-checks-title">
             <h3 id="ce-checks-title">Checks</h3>

@@ -231,7 +231,7 @@
     state.starting = state.placeholder || state.original;
     showSectionInfo(section);
     $("ce-text-title").textContent = section.title;
-    $("ce-text").value = state.starting;
+    setText(state.starting);
     setMode(false, section);
     $("ce-step2").hidden = false;
     $("ce-step3").hidden = false;
@@ -348,7 +348,7 @@
     $("ce-download-copy").textContent = review ? "Save a copy of my review (.txt)" : "Save a copy of my change (.txt)";
     if (review) {
       if (!isRealDate($("ce-reviewed").value)) $("ce-reviewed").value = today();
-      $("ce-text").value = state.original;
+      setText(state.original);
       update();
     }
   }
@@ -375,6 +375,21 @@
   }
 
   function goToLine(lineNumber) {
+    if (!usingCodes()) {
+      /* The Nth paragraph or list item of the box is the Nth non-empty line of the text. */
+      const index = $("ce-text").value.split("\n").slice(0, lineNumber - 1).filter((line) => line.trim()).length;
+      const block = $("ce-rich").querySelectorAll("p, li, h4")[index];
+      $("ce-rich").focus();
+      if (block) {
+        const range = document.createRange();
+        range.selectNodeContents(block);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        block.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
     const textarea = $("ce-text");
     const lines = textarea.value.split("\n");
     const start = lines.slice(0, lineNumber - 1).reduce((sum, line) => sum + line.length + 1, 0);
@@ -383,8 +398,195 @@
     textarea.setSelectionRange(start, end);
   }
 
-  /* Formatting buttons insert the plain-text markers at the selection. */
+  /* ---------------- The Word-like editing box ---------------- */
+
+  /*
+   * The wording is kept as plain text with formatting codes in the (hidden) #ce-text box, so
+   * checks, sending, the reviewer's downloads, and the AASC document all work as before. The
+   * Word-like box (#ce-rich) shows that text formatted; each edit in it is turned back into
+   * the plain text. "Show the formatting codes instead" shows the plain text itself.
+   */
+  const usingCodes = () => $("ce-codes").checked;
+  const editorBox = () => (usingCodes() ? $("ce-text") : $("ce-rich"));
+
+  function setText(value) {
+    $("ce-text").value = value;
+    renderRich();
+  }
+
+  function decorateFields(root) {
+    root.querySelectorAll("span[data-field]").forEach((span) => {
+      const field = ((state.source && state.source.fields) || []).find((candidate) => candidate.key === span.getAttribute("data-field"));
+      span.textContent = `[${field ? field.label : "Fill-in"}]`;
+      span.className = "ce-fill-in";
+      span.setAttribute("contenteditable", "false");
+    });
+  }
+
+  function renderRich() {
+    const rich = $("ce-rich");
+    rich.replaceChildren(sanitize(contentText.toHtml($("ce-text").value, state.source).html));
+    decorateFields(rich);
+    if (!rich.firstElementChild) rich.append(el("p", null, el("br")));
+  }
+
+  /*
+   * Browsers put a list made with Sub-bullet (indent) straight inside the outer list; it
+   * belongs inside the item above it. Text left outside any paragraph is wrapped in one.
+   */
+  function normalizeBlocks(root) {
+    root.querySelectorAll("ul > ul, ul > ol, ol > ul, ol > ol").forEach((list) => {
+      const previous = list.previousElementSibling;
+      if (previous && previous.tagName === "LI") previous.append(list);
+      else {
+        const item = document.createElement("li");
+        list.replaceWith(item);
+        item.append(list);
+      }
+    });
+    root.querySelectorAll("div").forEach((div) => {
+      const p = document.createElement("p");
+      p.append(...div.childNodes);
+      div.replaceWith(p);
+    });
+    let loose = null;
+    Array.from(root.childNodes).forEach((node) => {
+      const inline = node.nodeType === Node.TEXT_NODE || (node.nodeType === Node.ELEMENT_NODE && !/^(P|UL|OL|H4|BR)$/.test(node.tagName));
+      if (!inline) { loose = null; return; }
+      if (node.nodeType === Node.TEXT_NODE && !node.nodeValue.trim() && !loose) return;
+      if (!loose) { loose = document.createElement("p"); node.before(loose); }
+      loose.append(node);
+    });
+    return root;
+  }
+
+  /* Wording from HTML (the box, or pasted HTML) as the plain text with codes. */
+  function textFromHtml(html) {
+    const holder = document.createElement("div");
+    holder.append(sanitize(html));
+    normalizeBlocks(holder);
+    return contentText.fromHtml(holder.innerHTML).text;
+  }
+
+  function readRich() {
+    $("ce-text").value = textFromHtml($("ce-rich").innerHTML);
+    update();
+  }
+
+  /*
+   * Pasted Word lists arrive as paragraphs that start with a bullet character (· or •, and
+   * "o" for a second level) or a number; make them real list items.
+   */
+  function pastedText(html, plain) {
+    let text = html ? textFromHtml(html) : String(plain || "");
+    let inList = false;
+    text = text.split("\n").map((line) => {
+      let out = line;
+      if (/^\\?[·•▪●§]\s+/.test(out)) { out = out.replace(/^\\?[·•▪●§]\s+/, "- "); inList = true; }
+      else if (inList && /^\\?o\s+/.test(out)) out = out.replace(/^\\?o\s+/, "    - ");
+      else if (/^\\\d{1,2}[.)]\s/.test(out)) { out = out.slice(1); inList = true; }
+      else if (out.trim()) inList = /^(\s*)(- |\d{1,2}[.)] )/.test(out);
+      return out;
+    }).filter((line) => line.trim()).join("\n");
+    /* Each line is its own paragraph, so blank lines are not needed; they would split a list. */
+    return text;
+  }
+
+  function pasteIntoRich(event) {
+    const data = event.clipboardData;
+    if (!data) return;
+    event.preventDefault();
+    const text = pastedText(data.getData("text/html"), data.getData("text/plain"));
+    if (!text.trim()) return;
+    const holder = document.createElement("div");
+    holder.append(sanitize(contentText.toHtml(text, state.source).html));
+    decorateFields(holder);
+    /* One pasted paragraph goes into the current one; several are inserted as paragraphs. */
+    const only = holder.children.length === 1 && holder.firstElementChild.tagName === "P";
+    if (only) {
+      document.execCommand("insertHTML", false, holder.firstElementChild.innerHTML);
+      readRich();
+      return;
+    }
+    /*
+     * Several paragraphs or a list: browsers flatten nested lists when inserting HTML, so the
+     * blocks go in after the paragraph or list holding the cursor (or replace it if empty).
+     */
+    const rich = $("ce-rich");
+    const selection = window.getSelection();
+    let block = selection.rangeCount ? selection.getRangeAt(0).startContainer : null;
+    while (block && block.parentNode !== rich) block = block.parentNode;
+    const blocks = Array.from(holder.childNodes);
+    if (block && block.nodeType === Node.ELEMENT_NODE && !block.textContent.trim() && !block.querySelector("[data-field]")) block.replaceWith(...blocks);
+    else if (block) block.after(...blocks);
+    else rich.append(...blocks);
+    const last = blocks[blocks.length - 1];
+    if (last) {
+      const range = document.createRange();
+      range.selectNodeContents(last);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    readRich();
+  }
+
+  /* Formatting buttons in the Word-like box. */
+  function applyRichFormat(kind) {
+    const rich = $("ce-rich");
+    const selection = window.getSelection();
+    const saved = selection.rangeCount && rich.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null;
+    rich.focus();
+    if (saved) { selection.removeAllRanges(); selection.addRange(saved); }
+    if (kind === "bold") document.execCommand("bold");
+    else if (kind === "italic") document.execCommand("italic");
+    else if (kind === "bullet") document.execCommand("insertUnorderedList");
+    else if (kind === "numbered") document.execCommand("insertOrderedList");
+    else if (kind === "subbullet") {
+      const item = saved && (saved.startContainer.nodeType === Node.ELEMENT_NODE ? saved.startContainer : saved.startContainer.parentElement).closest("li");
+      if (item && rich.contains(item)) document.execCommand("indent");
+      else document.execCommand("insertUnorderedList");
+    } else if (kind === "link") {
+      const anchorNode = saved && (saved.startContainer.nodeType === Node.ELEMENT_NODE ? saved.startContainer : saved.startContainer.parentElement);
+      const existing = anchorNode && anchorNode.closest("a");
+      const answer = window.prompt("Web address for the link (for example https://www.sctcc.edu/page). Leave it empty to remove a link:", existing ? existing.getAttribute("href") : "https://");
+      rich.focus();
+      if (saved) { selection.removeAllRanges(); selection.addRange(saved); }
+      if (answer === null) return;
+      const address = contentText.secureAddress(answer);
+      if (!address || address === "https://") {
+        if (existing) { selection.selectAllChildren(existing); document.execCommand("unlink"); }
+      } else if (existing) {
+        existing.setAttribute("href", address);
+      } else if (saved && !saved.collapsed) {
+        document.execCommand("createLink", false, address);
+      } else {
+        const words = window.prompt("Words people click (say where the link goes, not “click here”):", "") || "";
+        rich.focus();
+        if (saved) { selection.removeAllRanges(); selection.addRange(saved); }
+        const link = el("a", { href: address }, words.trim() || address);
+        document.execCommand("insertHTML", false, link.outerHTML);
+      }
+    }
+    readRich();
+  }
+
+  function setCodesView(useCodes) {
+    $("ce-codes-box").hidden = !useCodes;
+    $("ce-rich").hidden = useCodes;
+    $("ce-rich-label").hidden = useCodes;
+    $("ce-format-help-box").hidden = useCodes;
+    if (!useCodes) renderRich();
+    document.querySelector(".ce-toolbar").setAttribute("aria-controls", useCodes ? "ce-text" : "ce-rich");
+  }
+
   function applyFormat(kind) {
+    if (!usingCodes()) { applyRichFormat(kind); return; }
+    applyCodeFormat(kind);
+  }
+
+  /* With the codes shown: formatting buttons insert the plain-text markers at the selection. */
+  function applyCodeFormat(kind) {
     const textarea = $("ce-text");
     const { selectionStart: start, selectionEnd: end, value } = textarea;
     const selected = value.slice(start, end);
@@ -574,7 +776,7 @@
     } else {
     const errors = wordingProblems($("ce-text").value).filter((problem) => problem.level === "error");
     if ($("ce-text").value === state.original) {
-      return { ok: false, focus: $("ce-text"), message: "There are no changes to send yet. Edit the wording in step 2 first." };
+      return { ok: false, focus: editorBox(), message: "There are no changes to send yet. Edit the wording in step 2 first." };
     }
     if (errors.length) {
       return { ok: false, focus: $("ce-checks-title"), message: `Fix ${errors.length === 1 ? "the problem" : `the ${errors.length} problems`} under Checks in step 2 first.` };
@@ -782,7 +984,7 @@
     fillSenderFields(parsed);
     if (section.kind) { openDataSubmission(section, parsed, result); return; }
     if (parsed.reviewOnly) { openReviewSubmission(section, parsed, result); return; }
-    $("ce-text").value = parsed.wording;
+    setText(parsed.wording);
     state.sentText = parsed.wording;
     update();
 
@@ -1178,14 +1380,33 @@
       }
     });
     document.querySelectorAll("[data-format]").forEach((button) => {
+      /* Keep the selection in the editing box when a button is pressed with the mouse. */
+      button.addEventListener("mousedown", (event) => event.preventDefault());
       button.addEventListener("click", () => applyFormat(button.getAttribute("data-format")));
     });
     $("ce-start-over").addEventListener("click", () => {
       if ($("ce-text").value !== state.starting && !window.confirm("Start over? This brings back the current wording and removes your changes.")) return;
-      $("ce-text").value = state.starting;
+      setText(state.starting);
       update();
-      $("ce-text").focus();
+      editorBox().focus();
     });
+    let richTyping = 0;
+    $("ce-rich").addEventListener("input", () => {
+      window.clearTimeout(richTyping);
+      richTyping = window.setTimeout(readRich, 150);
+    });
+    $("ce-rich").addEventListener("paste", pasteIntoRich);
+    $("ce-rich").addEventListener("keydown", (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      applyRichFormat("link");
+    });
+    /* Ctrl+B and Ctrl+I are the browser's own in the box; read the result afterward. */
+    $("ce-rich").addEventListener("keyup", (event) => {
+      if ((event.ctrlKey || event.metaKey) && /^[bi]$/i.test(event.key)) readRich();
+    });
+    $("ce-codes").addEventListener("change", () => setCodesView($("ce-codes").checked));
+    try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (error) { /* older browsers use div, which is handled */ }
     $("ce-checks").addEventListener("click", (event) => {
       const button = event.target.closest("[data-line]");
       if (button) goToLine(Number(button.getAttribute("data-line")));

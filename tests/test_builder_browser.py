@@ -412,12 +412,45 @@ def content_check(folder):
     return run.returncode, run.stdout
 
 
-def wording_page(browser, base, section_id):
+def wording_page(browser, base, section_id, codes=True):
+    """Opens a wording section; codes=True shows the formatting-codes box, so tests can type codes."""
     p = EditorPage(browser, base)
     p.page.select_option("#ce-section", section_id)
     p.page.wait_for_function("document.querySelector('#ce-text').value.length > 0", timeout=10000)
     p.page.wait_for_timeout(500)
+    if codes:
+        p.page.check("#ce-codes")
     return p
+
+
+def select_in_rich(page, words):
+    """Selects the first place the words appear in the Word-like box."""
+    page.evaluate("""(words) => {
+        const walker = document.createTreeWalker(document.getElementById('ce-rich'), NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+            const at = walker.currentNode.nodeValue.indexOf(words);
+            if (at === -1) continue;
+            const range = document.createRange();
+            range.setStart(walker.currentNode, at);
+            range.setEnd(walker.currentNode, at + words.length);
+            document.getElementById('ce-rich').focus();
+            const selection = getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            return;
+        }
+        throw new Error('not found: ' + words);
+    }""", words)
+
+
+def paste_into_rich(page, html, plain=""):
+    page.evaluate("""([html, plain]) => {
+        const rich = document.getElementById('ce-rich');
+        const data = new DataTransfer();
+        if (html) data.setData('text/html', html);
+        data.setData('text/plain', plain || 'x');
+        rich.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }""", [html, plain])
 
 
 @test
@@ -672,10 +705,10 @@ def college_and_course_policies_have_distinct_headings(browser, base):
 
 @test
 def content_editor_help_tooltips_report_link_and_https(browser, base):
-    p = wording_page(browser, base, "technical-support")
+    p = wording_page(browser, base, "technical-support", codes=False)
     order = p.page.evaluate("""() => {
         const help = document.getElementById('ce-format-help-box');
-        const box = document.getElementById('ce-text');
+        const box = document.getElementById('ce-rich');
         return [help.open, !!(help.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)];
     }""")
     assert order == [True, True], "How to format is open and above the editing box"
@@ -696,12 +729,116 @@ def content_editor_help_tooltips_report_link_and_https(browser, base):
     report = p.page.locator("#ce-report-problem")
     assert report.is_visible() and report.get_attribute("href").startswith("https://"), report.get_attribute("href")
     assert "Report a problem" in report.inner_text()
+    p.page.check("#ce-codes")
     text = p.page.input_value("#ce-text")
     assert "http://" not in text, "the current wording already uses https"
     p.page.fill("#ce-text", text + "\nSee [the help page](http://www.sctcc.edu/help).")
     p.page.wait_for_timeout(500)
     assert p.page.locator("#ce-preview a[href='https://www.sctcc.edu/help']").count() == 1, p.page.inner_html("#ce-preview")
     assert "http://" not in p.text("#ce-checks")
+    assert not p.errors, p.errors
+    p.close()
+
+
+@test
+def word_like_box_formats_without_codes(browser, base):
+    p = wording_page(browser, base, "turnitin", codes=False)
+    assert p.page.is_visible("#ce-rich") and not p.page.is_visible("#ce-text"), "the Word-like box is the default"
+    assert p.page.locator("#ce-rich a").count() >= 1 and "](" not in p.page.inner_text("#ce-rich"), "links show as links, not codes"
+    select_in_rich(p.page, "Turnitin.com plagiarism")
+    p.page.click("button[data-format='bold']")
+    p.page.wait_for_timeout(400)
+    assert "**Turnitin.com plagiarism**" in p.page.input_value("#ce-text"), p.page.input_value("#ce-text")[:200]
+    select_in_rich(p.page, "Students agree")
+    p.page.click("button[data-format='italic']")
+    p.page.wait_for_timeout(400)
+    assert "*Students agree*" in p.page.input_value("#ce-text")
+    select_in_rich(p.page, "Terms and Conditions of Use")
+    p.page.evaluate("window.prompt = () => 'www.turnitin.com/terms'")
+    p.page.click("button[data-format='link']")
+    p.page.wait_for_timeout(400)
+    assert "[Terms and Conditions of Use](https://www.turnitin.com/terms)" in p.page.input_value("#ce-text"), "link made, and made https"
+    # Lists: a paragraph becomes a bullet, and Sub-bullet moves the next bullet in under it.
+    p.page.evaluate("""() => {
+        const rich = document.getElementById('ce-rich');
+        rich.insertAdjacentHTML('beforeend', '<p>First point</p><p>Second point</p>');
+        rich.dispatchEvent(new Event('input'));
+    }""")
+    p.page.wait_for_timeout(300)
+    select_in_rich(p.page, "First point")
+    p.page.click("button[data-format='bullet']")
+    select_in_rich(p.page, "Second point")
+    p.page.click("button[data-format='bullet']")
+    p.page.wait_for_timeout(200)
+    select_in_rich(p.page, "Second point")
+    p.page.click("button[data-format='subbullet']")
+    p.page.wait_for_timeout(400)
+    lines = p.page.input_value("#ce-text").split("\n")
+    assert "- First point" in lines and "    - Second point" in lines, lines[-6:]
+    # The preview and the plain text agree, and nothing was lost from the original wording.
+    assert p.page.locator("#ce-preview ul ul li", has_text="Second point").count() == 1
+    assert "Turnitin.com is just one of various plagiarism prevention tools" in p.page.input_value("#ce-text")
+    # Typing works like a normal box.
+    select_in_rich(p.page, "Second point")
+    p.page.keyboard.press("End")
+    p.page.keyboard.type(" and more")
+    p.page.wait_for_timeout(400)
+    assert "    - Second point and more" in p.page.input_value("#ce-text").split("\n")
+    assert not p.errors, p.errors
+    p.close()
+
+
+@test
+def word_like_box_leaves_every_section_unchanged(browser, base):
+    p = EditorPage(browser, base)
+    ids = p.page.evaluate("Array.from(document.querySelectorAll('#ce-section option')).map((o) => o.value).filter(Boolean)")
+    changed = []
+    for section_id in ids:
+        if section_id in ("academic-calendar", "ai-practices"):
+            continue
+        p.page.select_option("#ce-section", section_id)
+        p.page.wait_for_timeout(400)
+        before = p.page.input_value("#ce-text")
+        p.page.evaluate("document.getElementById('ce-rich').dispatchEvent(new Event('input'))")
+        p.page.wait_for_timeout(300)
+        if p.page.input_value("#ce-text") != before:
+            changed.append(section_id)
+    assert len(ids) >= 20 and not changed, changed
+    assert not p.errors, p.errors
+    p.close()
+
+
+@test
+def word_like_box_pastes_from_word_and_keeps_fill_ins(browser, base):
+    p = wording_page(browser, base, "enrollment-requirements", codes=False)
+    chip = p.page.locator("#ce-rich .ce-fill-in")
+    assert chip.count() == 1 and chip.get_attribute("contenteditable") == "false", "fill-ins are protected tags"
+    original = p.page.input_value("#ce-text")
+    p.page.evaluate("""() => {
+        const rich = document.getElementById('ce-rich');
+        const p = document.createElement('p');
+        p.append(document.createElement('br'));
+        rich.append(p);
+        const range = document.createRange();
+        range.setStart(p, 0);
+        rich.focus();
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+    }""")
+    word = ("<html><head><style>p{color:red}</style></head><body><!--StartFragment-->"
+            "<p class=MsoNormal><b>Note:</b> see the <a href='http://www.sctcc.edu/x'>help page</a>.</p>"
+            "<p class=MsoListParagraphCxSpFirst><span style='font-family:Symbol'>·<span style='font:7.0pt'>&nbsp;&nbsp;&nbsp; </span></span>Item one</p>"
+            "<p class=MsoListParagraphCxSpLast><span style='font-family:\"Courier New\"'>o<span>&nbsp;&nbsp; </span></span>Sub item</p>"
+            "<script>alert(1)</script><!--EndFragment--></body></html>")
+    paste_into_rich(p.page, word)
+    p.page.wait_for_timeout(500)
+    text = p.page.input_value("#ce-text")
+    lines = [line for line in text.split("\n") if line.strip()]
+    assert "**Note:** see the [help page](https://www.sctcc.edu/x)." in lines, lines[-4:]
+    assert "- Item one" in lines and "    - Sub item" in lines, lines[-4:]
+    assert "alert" not in text and "color" not in text
+    assert text.startswith(original.strip()[:80]), "the original wording is still there"
+    assert "{Withdrawal date}" in text, "the fill-in is kept"
     assert not p.errors, p.errors
     p.close()
 

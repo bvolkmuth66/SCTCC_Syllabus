@@ -70,7 +70,22 @@ button.ce-quiet { border-color: var(--border-strong); color: var(--text); }
 
 .ce-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.5rem; }
 .ce-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
-.ce-text-label { margin-top: 0.25rem; }
+.ce-text-label { margin: 0.25rem 0 0.3rem; font-weight: 700; }
+
+/* The Word-like editing box: looks like the finished section. */
+.ce-rich {
+  min-height: 22rem; max-height: 40rem; overflow-y: auto; padding: 0.6rem 0.8rem;
+  border: 2px solid var(--border-strong); border-radius: 0.3rem; background: #fff; line-height: 1.5;
+}
+.ce-rich:focus { outline: 3px solid var(--focus-color); outline-offset: 2px; }
+.ce-rich p { margin: 0 0 0.75rem; }
+.ce-rich ul, .ce-rich ol { margin: 0 0 0.75rem; padding-left: 1.6rem; }
+.ce-rich a { color: var(--sctcc-primary); text-decoration: underline; }
+.ce-rich[aria-disabled="true"] { background: var(--soft); }
+.ce-codes { margin-top: 0.6rem; }
+.ce-check { display: flex; gap: 0.5rem; align-items: center; font-weight: 400; }
+.ce-check input { width: 1.1rem; height: 1.1rem; }
+#ce-codes-box textarea { margin-top: 0.4rem; }
 .ce-columns.ce-review-only { grid-template-columns: minmax(0, 1fr); max-width: 52rem; }
 
 .ce-mode { border: 1px solid var(--border); border-radius: 0.3rem; padding: 0.6rem 1rem 0.8rem; margin: 0 0 1rem; }
