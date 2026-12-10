@@ -323,6 +323,13 @@ async function checkManifest() {
     if (!section.title) report("warning", file, 1, `Section "${label}" has no title.`);
     if (!section.required && !section.optionalKey) report("warning", file, 1, `Optional section "${label}" has no optionalKey, so instructors cannot turn it on.`);
   }
+  for (const section of manifest.sections) {
+    if (!section.placeholderFile) continue;
+    files.add(section.placeholderFile);
+    if (!/^[a-z0-9][a-z0-9-]*\.html$/.test(section.placeholderFile)) report("error", file, 1, `Section "${section.id}": placeholderFile must be lowercase letters, numbers, and hyphens ending in .html.`);
+    else if (!(await exists(join(CONTENT, section.placeholderFile)))) report("error", file, 1, `Section "${section.id}": placeholderFile content/${section.placeholderFile} does not exist.`);
+    if (section.pending !== true) report("warning", file, 1, `Section "${section.id}" is no longer pending; remove its placeholderFile.`);
+  }
   if (manifest.faqFile) {
     files.add(manifest.faqFile);
     if (!(await exists(join(CONTENT, manifest.faqFile)))) report("error", file, 1, `faqFile content/${manifest.faqFile} does not exist.`);

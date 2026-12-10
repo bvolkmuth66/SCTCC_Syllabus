@@ -166,8 +166,9 @@
       "defaultEnabled": true,
       "owner": "Academic Affairs (to be confirmed)",
       "pending": true,
+      "placeholderFile": "ai-policy-placeholder.html",
       "instructorAddition": "aiPolicy",
-      "instructorNote": "The college AI statement is being written. Until it is added, this section shows only your own course AI rules (Course policies > Artificial Intelligence (AI) Policy). If neither is filled in, the section is left out."
+      "instructorNote": "The college AI statement is being written. Until it is added, a labeled placeholder shows here in your editing preview only, and the PDF shows only your own course AI rules (College policies > Artificial Intelligence (AI) Policy). If you write none, the section is left out of the PDF."
     },
     {
       "id": "turnitin",

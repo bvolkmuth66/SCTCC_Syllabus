@@ -830,6 +830,7 @@
         entry.version = details.version;
         entry.effectiveDate = details.effectiveDate;
         delete entry.pending;
+        delete entry.placeholderFile;
       }
     }
     const record = {

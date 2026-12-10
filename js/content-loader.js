@@ -181,6 +181,12 @@ window.SCTCC = window.SCTCC || {};
     /* "pending": true — the college text is not written yet; nothing to load, and not an error. */
     if (definition.pending === true) {
       result.pending = true;
+      /* A pending section may have a labeled placeholder, shown only in the instructor's preview. */
+      if (typeof definition.placeholderFile === "string" && SAFE_FILE_NAME.test(definition.placeholderFile)) {
+        try {
+          result.placeholder = sanitizeFragmentHtml(await fetchText(new URL(definition.placeholderFile, baseUrl)));
+        } catch (error) { /* no placeholder: nothing to show, not an error */ }
+      }
       return result;
     }
     if (typeof definition.file !== "string" || !SAFE_FILE_NAME.test(definition.file)) {

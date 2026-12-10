@@ -260,9 +260,26 @@
     aiPolicy: (entry) => {
       const text = String(state.data.policies.aiPolicy || "").trim();
       const college = entry.pending ? null : fragmentBlock(entry);
-      if (!college && !text) return null;
+      /* While the college text is pending, a labeled placeholder may stand in, for the instructor only. */
+      const placeholder = entry.pending && entry.placeholder && entry.placeholder.textContent.trim()
+        ? el("div", { class: "instructor-only ai-policy-placeholder-text" },
+          el("p", { class: "content-source" }, "Placeholder, not college policy: shown only here, never in Student preview or the PDF"),
+          entry.placeholder.cloneNode(true))
+        : null;
+      /*
+       * Nothing to show yet: instructors still see the section in the editor's preview, with
+       * a marker that opens "Your course's AI rules". It is left out of the student view and
+       * the PDF, and gets no number, so the PDF's numbers never skip.
+       */
+      if (!college && !text) {
+        return el("section", { class: "subsection instructor-section instructor-only ai-policy-placeholder", "aria-labelledby": "ai-policy-placeholder-3" },
+          el("h3", { id: "ai-policy-placeholder-3" }, entry.definition.title),
+          placeholder,
+          el("p", null, missing("Your course’s AI rules", "policies.aiPolicy")),
+          el("p", { class: "content-source" }, "Not in the PDF yet: this section appears once you write your course’s AI rules, or when the college AI statement is added. Your rules follow the college statement."));
+      }
       return subsection(entry.definition.title, [
-        college,
+        college || placeholder,
         text ? el("div", { class: "instructor-content" },
           el("p", { class: "content-source instructor-only" }, "Your course’s AI rules"),
           textBlocks(text)) : null
@@ -765,7 +782,8 @@
       const major = index + 1;
       const heading = section.querySelector("h2");
       heading.prepend(el("span", { class: "section-number" }, `${major}. `));
-      section.querySelectorAll("h3").forEach((subheading, subIndex) => {
+      /* Headings shown only to the instructor (not in the PDF) get no number. */
+      Array.from(section.querySelectorAll("h3")).filter((subheading) => !subheading.closest(".instructor-only")).forEach((subheading, subIndex) => {
         subheading.prepend(el("span", { class: "section-number" }, `${major}.${subIndex + 1} `));
       });
     });

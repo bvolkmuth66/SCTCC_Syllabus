@@ -653,6 +653,39 @@ def ai_rules_are_under_college_policies_right_after_the_college_policy(browser, 
 
 
 @test
+def ai_policy_shows_for_instructors_before_there_is_text(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    placeholder = p.page.locator(".ai-policy-placeholder")
+    assert placeholder.count() == 1 and placeholder.is_visible(), "the instructor sees 3.5 with a marker"
+    assert "section-number" not in placeholder.inner_html(), "the placeholder gets no number"
+    shown = placeholder.inner_text().lower()
+    assert "written by an ai" in shown and "placeholder, not college policy" in shown, shown
+    p.page.click(".ai-policy-placeholder button.missing-link")
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate("document.activeElement.id") == "f-policies-aiPolicy"
+    p.page.get_by_role("button", name="Student preview").first.click()
+    p.page.wait_for_timeout(300)
+    assert not placeholder.is_visible(), "not in the student view"
+    p.page.click("#toggle-mode")
+    p.page.wait_for_timeout(300)
+    p.page.emulate_media(media="print")
+    assert not placeholder.is_visible(), "not in the PDF"
+    p.page.emulate_media(media="screen")
+    p.page.fill("#f-policies-aiPolicy", "AI tools may be used for brainstorming only.")
+    p.page.wait_for_timeout(600)
+    assert p.page.locator(".ai-policy-placeholder").count() == 0
+    heading = p.page.get_by_role("heading", name="Artificial Intelligence (AI) Policy")
+    assert heading.inner_text().startswith("3.5"), heading.inner_text()
+    stand_in = p.page.locator(".ai-policy-placeholder-text")
+    assert stand_in.is_visible(), "the placeholder statement still leads 3.5 in the editing preview"
+    p.page.emulate_media(media="print")
+    assert not stand_in.is_visible() and p.page.get_by_text("AI tools may be used for brainstorming only.").is_visible(), "the PDF has only the instructor's rules"
+    p.page.emulate_media(media="screen")
+    p.close()
+
+
+@test
 def confirmed_term_is_confirmed_in_the_builder(browser, base):
     folder, server, site = site_copy()
     try:
