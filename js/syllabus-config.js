@@ -65,6 +65,16 @@ window.SCTCC.config = Object.freeze({
   },
 
   /*
+   * AASC review: a change that needs AASC approval goes to the person who sets the AASC
+   * agenda and posts each meeting's documents on the AASC Teams page. The reviewer's
+   * "Prepare for AASC review" button makes a Word document and opens an email to them.
+   */
+  aascCoordinator: {
+    name: "Magen Henry",
+    email: "magen.henry@sctcc.edu"
+  },
+
+  /*
    * Beta test feedback form (Microsoft Forms, SCTCC sign-in). Shown as "Report a problem
    * or idea" in the toolbar. Set to "" after the beta test to remove the button.
    */
