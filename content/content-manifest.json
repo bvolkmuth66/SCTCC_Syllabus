@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.1",
   "institution": "St. Cloud Technical & Community College",
-  "contentVersion": "2026.12.10",
+  "contentVersion": "2026.12.10-2",
   "lastUpdated": "2026-12-10",
   "sourceDocument": "SCTCC Syllabus Template Sample, revised July 2026",
   "academicCalendarFile": "academic-calendar.json",
@@ -55,7 +55,7 @@
       "id": "academic-calendar-links",
       "title": "Academic Calendar and eServices",
       "file": "academic-calendar-links.html",
-      "version": "2026.12.10",
+      "version": "2026.12.10-2",
       "placement": "general-information",
       "showTitle": false,
       "required": true,
@@ -291,6 +291,16 @@
     }
   ],
   "history": [
+    {
+      "contentVersion": "2026.12.10-2",
+      "published": "2026-12-10",
+      "file": "academic-calendar-links.html",
+      "title": "Academic Calendar and eServices",
+      "version": "2026.12.10-2",
+      "effectiveDate": "2026-12-10",
+      "editedBy": "Brian Volkmuth, Developer",
+      "summary": "Removed the first-week and administrative withdrawal paragraphs added in 2026.12.10; they are already in their own sections (first week and Enrollment Requirements)."
+    },
     {
       "contentVersion": "2026.12.10",
       "published": "2026-12-10",

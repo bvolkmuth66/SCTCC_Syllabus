@@ -38,7 +38,9 @@
     sentText: null,        /* the wording last sent, to tell unsent edits apart */
     reviewerFile: null,    /* the updated file a reviewer can download */
     data: null,            /* dates and lists: the data being edited */
-    dataOriginal: null     /* dates and lists: the data as it is in the repository */
+    dataOriginal: null,    /* dates and lists: the data as it is in the repository */
+    starting: "",          /* what the box starts with: the wording, or a pending section's placeholder */
+    placeholder: ""        /* a pending section's placeholder text, which can't be sent as it is */
   };
 
   /* Dates and lists sections; the file names come from content-manifest.json. */
@@ -50,7 +52,9 @@
   const kindOf = () => contentData.kinds[state.section.kind];
   /* What is being edited, as text: the wording, or the data as JSON. */
   const currentValue = () => (isData() ? JSON.stringify(state.data) : $("ce-text").value);
-  const originalValue = () => (isData() ? JSON.stringify(state.dataOriginal) : state.original);
+  const originalValue = () => (isData() ? JSON.stringify(state.dataOriginal) : state.starting);
+  /* "The wording is still correct": the owner records only the date they reviewed it. */
+  const isReviewOnly = () => Boolean(state.section && !isData() && $("ce-mode-review").checked);
 
   const $ = (id) => document.getElementById(id);
 
@@ -196,6 +200,7 @@
     }
     $("ce-data-area").hidden = !section.kind;
     $("ce-text-area").hidden = Boolean(section.kind);
+    $("ce-mode").hidden = Boolean(section.kind);
     $("ce-step2-text").textContent = section.step2 || "Edit the wording";
     if (section.kind) {
       state.source = null;
@@ -213,9 +218,21 @@
     state.dataOriginal = null;
     state.source = contentText.fromHtml(state.fileText);
     state.original = state.source.text;
+    state.placeholder = "";
+    /*
+     * A pending section with a placeholder (the AI policy) starts with the placeholder text,
+     * so the owner sees what instructors see now and replaces it with the approved wording.
+     */
+    if (section.pending && section.placeholderFile) {
+      try {
+        state.placeholder = contentText.fromHtml(await fetchText(section.placeholderFile)).text;
+      } catch (error) { state.placeholder = ""; }
+    }
+    state.starting = state.placeholder || state.original;
     showSectionInfo(section);
     $("ce-text-title").textContent = section.title;
-    $("ce-text").value = state.original;
+    $("ce-text").value = state.starting;
+    setMode(false, section);
     $("ce-step2").hidden = false;
     $("ce-step3").hidden = false;
     update();
@@ -234,7 +251,8 @@
     ];
     const info = el("dl", { class: "ce-facts" }, rows.flatMap(([term, value]) => [el("dt", null, term), el("dd", null, value)]));
     const notes = [];
-    if (section.pending) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. Type the approved wording below and send it; the reviewer will add it to the syllabus."));
+    if (section.pending && state.placeholder) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. The box below starts with the placeholder that instructors see in their editing preview now (written by an AI, never shown to students). Replace it with the approved wording and send it; the reviewer adds it to the syllabus, and the placeholder goes away."));
+    else if (section.pending) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. Type the approved wording below and send it; the reviewer will add it to the syllabus."));
     if (state.source.fields.length) notes.push(el("p", { class: "ce-notice" }, `This section has ${state.source.fields.length === 1 ? "a fill-in" : "fill-ins"} that each instructor’s syllabus supplies: ${state.source.fields.map((field) => `{${field.label}}`).join(", ")}. Keep ${state.source.fields.length === 1 ? "it" : "them"} where ${state.source.fields.length === 1 ? "it is" : "they are"}.`));
     $("ce-section-info").replaceChildren(info, ...notes);
   }
@@ -297,8 +315,42 @@
       span.className = "ce-fill-in";
     });
     preview.replaceChildren(state.section.showTitle === false ? "" : title, body);
-    showChecks(contentText.check(text, state.source));
+    showChecks(wordingProblems(text));
     showDiff();
+  }
+
+  /* The usual checks, plus: a placeholder can't be sent as the college's wording. */
+  function wordingProblems(text) {
+    const problems = contentText.check(text, state.source);
+    if (state.placeholder && text.includes(state.placeholder.split("\n")[0].slice(0, 60))) {
+      problems.unshift({ level: "error", message: "This is still the placeholder written by an AI. Replace it with the approved college wording." });
+    }
+    return problems;
+  }
+
+  /* Step 2's choice: change the wording, or record that the current wording was reviewed. */
+  function setMode(reviewOnly, section) {
+    const current = section || state.section;
+    const canReview = Boolean(current && !current.kind && !current.pending);
+    $("ce-mode-review").disabled = !canReview;
+    $("ce-mode-review-label").hidden = !canReview;
+    $("ce-mode-edit").checked = !(reviewOnly && canReview);
+    $("ce-mode-review").checked = Boolean(reviewOnly && canReview);
+    const review = isReviewOnly();
+    $("ce-review-area").hidden = !review;
+    $("ce-text-area").classList.toggle("ce-review-only", review);
+    document.querySelectorAll(".ce-edit-column, #ce-changes, #ce-effective-field").forEach((node) => { node.hidden = review; });
+    $("ce-preview-title").textContent = review ? "The current wording, as it looks in the syllabus" : "Preview: how it looks in the syllabus";
+    if (current && !current.kind) $("ce-step2-text").textContent = review ? "Check the wording" : "Edit the wording";
+    $("ce-step3-title-text").textContent = review ? "Send your review" : "Review and send";
+    $("ce-send").textContent = review ? "Send my review to the reviewer" : "Send to the reviewer";
+    $("ce-reason-label-text").textContent = review ? "Notes for the reviewer" : "What changed, and why";
+    $("ce-download-copy").textContent = review ? "Save a copy of my review (.txt)" : "Save a copy of my change (.txt)";
+    if (review) {
+      if (!isRealDate($("ce-reviewed").value)) $("ce-reviewed").value = today();
+      $("ce-text").value = state.original;
+      update();
+    }
   }
 
   let checksTimer = 0;
@@ -378,6 +430,7 @@
 
   function hasUnsentEdits() {
     if (!state.section) return false;
+    if (isReviewOnly()) return state.sentText === null;
     const value = currentValue();
     return value !== originalValue() && value !== state.sentText;
   }
@@ -451,6 +504,24 @@
     const title = $("ce-title").value.trim();
     const reason = $("ce-reason").value.trim().replace(/\s*\n\s*/g, " ");
     const info = versionInfo(state.section);
+    if (isReviewOnly()) {
+      return [
+        START,
+        FORMAT,
+        `Section: ${state.section.title} (content/${state.section.file})`,
+        `Based on version: ${info.version || "not recorded"}`,
+        `Based on the version last reviewed: ${lastReviewed()}`,
+        `From: ${name}, ${title}`,
+        `Date: ${today()}`,
+        "Review only: yes (the wording is still correct; no change)",
+        `Date reviewed: ${$("ce-reviewed").value}`,
+        `Notes: ${reason || "(not given)"}`,
+        "",
+        TEXT_START,
+        "(no change)",
+        TEXT_END
+      ].join("\n");
+    }
     const head = [
       START,
       FORMAT,
@@ -488,12 +559,20 @@
   }
 
   function readyToSend() {
+    if (isReviewOnly()) {
+      const reviewed = $("ce-reviewed").value;
+      if (!isRealDate(reviewed)) return { ok: false, focus: $("ce-reviewed"), message: "Choose the date you reviewed the wording." };
+      if (reviewed > today()) return { ok: false, focus: $("ce-reviewed"), message: "The date reviewed can’t be in the future." };
+      if (!$("ce-name").value.trim()) return { ok: false, focus: $("ce-name"), message: "Type your name, so the reviewer knows who reviewed the wording." };
+      if (!$("ce-title").value.trim()) return { ok: false, focus: $("ce-title"), message: "Type your title or office." };
+      return { ok: true };
+    }
     if (isData()) {
       const errors = kindOf().check(state.data).filter((problem) => problem.level === "error");
       if (currentValue() === originalValue()) return { ok: false, focus: $("ce-data"), message: "There are no changes to send yet. Make your changes in step 2 first." };
       if (errors.length) return { ok: false, focus: $("ce-data-checks-title"), message: `Fix ${errors.length === 1 ? "the problem" : `the ${errors.length} problems`} under Checks in step 2 first.` };
     } else {
-    const errors = contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
+    const errors = wordingProblems($("ce-text").value).filter((problem) => problem.level === "error");
     if ($("ce-text").value === state.original) {
       return { ok: false, focus: $("ce-text"), message: "There are no changes to send yet. Edit the wording in step 2 first." };
     }
@@ -533,13 +612,13 @@
       copied = true;
     } catch (error) { /* the message below says how to get the text another way */ }
 
-    const subject = `College content change: ${state.section.title}`;
-    const what = isData() ? `the college ${state.section.kind === "calendar" ? "dates" : "course AI practices"}` : "the college wording";
-    const fullBody = `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is a change to ${what} for review.\n\n${text}\n`;
+    const subject = isReviewOnly() ? `College content reviewed, no change: ${state.section.title}` : `College content change: ${state.section.title}`;
+    const what = isReviewOnly() ? "my review of the college wording (no change)" : isData() ? `the college ${state.section.kind === "calendar" ? "dates" : "course AI practices"}` : "the college wording";
+    const fullBody = `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is ${isReviewOnly() ? what : `a change to ${what} for review`}.\n\n${text}\n`;
     /* Long email addresses (mailto links) are cut off by some mail programs, so long changes are pasted instead. */
     const fits = encodeURIComponent(fullBody).length < 1800;
     const body = fits ? fullBody
-      : `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is a change to ${what} for review.\n\n[Press Ctrl+V (Command+V on a Mac) here to paste the change.]\n`;
+      : `${reviewer.name ? `Hello ${reviewer.name.split(" ")[0]},` : "Hello,"}\n\nHere is ${isReviewOnly() ? what : `a change to ${what} for review`}.\n\n[Press Ctrl+V (Command+V on a Mac) here to paste the change.]\n`;
     const href = `mailto:${encodeURIComponent(reviewer.email || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     state.sentText = currentValue();
     lastMailto = href;
@@ -548,12 +627,12 @@
     const steps = [
       el("p", null, el("strong", null, "Your email program should open with a new message to the reviewer.")),
       el("ol", null,
-        fits ? el("li", null, "Check that your change is in the message.")
+        fits ? el("li", null, isReviewOnly() ? "Check that your review is in the message." : "Check that your change is in the message.")
           : el("li", null, copied
-            ? "Your change is copied. Click in the message where it says to paste, and press Ctrl+V (Command+V on a Mac)."
+            ? `Your ${isReviewOnly() ? "review" : "change"} is copied. Click in the message where it says to paste, and press Ctrl+V (Command+V on a Mac).`
             : "Your change could not be copied automatically. Choose “Save a copy of my change” below and attach that file to the email."),
         el("li", null, "Send the email."),
-        el("li", null, "The reviewer checks your change and lets you know when it is published.")),
+        el("li", null, isReviewOnly() ? "The reviewer records the date you reviewed it. Nothing in instructors’ syllabi changes." : "The reviewer checks your change and lets you know when it is published.")),
       el("p", null, "No email opened? Write to ", reviewer.email ? el("a", { href: `mailto:${reviewer.email}` }, reviewer.email) : "the reviewer",
         copied ? " and paste your change (Ctrl+V) into the message." : " and attach the copy you save with the button below.")
     ];
@@ -574,7 +653,7 @@
 
   function downloadCopy() {
     if (!state.section) return;
-    downloadText(`${state.section.id}-change-${today()}.txt`, submissionText());
+    downloadText(`${state.section.id}-${isReviewOnly() ? "review" : "change"}-${today()}.txt`, submissionText());
   }
 
   /* ---------------- For the reviewer ---------------- */
@@ -630,7 +709,8 @@
     if (formatTwo && !isDataChange) wording = joinWrappedLines(wording);
     if (formatTwo && isDataChange) wording = joinWrappedJson(wording);
     const effective = (fields["Effective date"] || "").trim();
-    const reason = fields["What changed and why"] || "";
+    const reviewed = (fields["Date reviewed"] || "").trim();
+    const reason = fields["What changed and why"] || fields.Notes || "";
     return {
       file,
       from: fields.From || "",
@@ -641,7 +721,9 @@
       expectedLines: Number(fields["Paragraphs and list items"]) || 0,
       expectedWords: Number(fields.Words) || 0,
       wording,
-      isData: isDataChange
+      isData: isDataChange,
+      reviewOnly: /^yes\b/i.test(fields["Review only"] || ""),
+      reviewedDate: ISO_DATE.test(reviewed) ? reviewed : ""
     };
   }
 
@@ -699,6 +781,7 @@
     if (!loaded) return;
     fillSenderFields(parsed);
     if (section.kind) { openDataSubmission(section, parsed, result); return; }
+    if (parsed.reviewOnly) { openReviewSubmission(section, parsed, result); return; }
     $("ce-text").value = parsed.wording;
     state.sentText = parsed.wording;
     update();
@@ -723,6 +806,28 @@
       if (section.pending) messages.push(el("p", null, "This section was waiting for its first college statement. The updated content-manifest.json no longer marks it pending, so the new wording appears once the pull request is merged."));
     }
     showResult(result, messages, errors.length > 0 || damaged);
+    $("ce-step3-title").scrollIntoView({ block: "start" });
+  }
+
+  /* A review with no wording change: only the section file's LAST-REVIEWED date changes. */
+  function openReviewSubmission(section, parsed, result) {
+    setMode(true, section);
+    $("ce-reviewed").value = parsed.reviewedDate;
+    state.sentText = state.original;
+    const messages = [el("p", null, `Opened the review of ${section.title} from ${parsed.from || "an unnamed sender"}: the wording is still correct, with no change.`)];
+    const current = versionInfo(section).version;
+    if (parsed.basedVersion && current && parsed.basedVersion !== current) {
+      messages.push(el("p", { class: "ce-label-warning" }, `Note: they reviewed version ${parsed.basedVersion}, but the current version is ${current}. Ask them to review the current wording.`));
+    }
+    if (!parsed.reviewedDate) {
+      messages.push(el("p", { class: "ce-label-error" }, "The review has no date reviewed. Ask the sender, then enter it under Date reviewed in step 2."));
+    }
+    state.reviewerFile = { name: section.file, reviewOnly: true };
+    $("ce-download-file").hidden = false;
+    $("ce-download-manifest").hidden = true;
+    $("ce-aasc").hidden = true;
+    messages.push(el("p", null, "Choose Download the updated section file: only its LAST-REVIEWED date and a REVIEWED line change, so the version, content-manifest.json, and instructors’ syllabi stay as they are. On GitHub, open the content folder, choose Add file → Upload files, upload the file, and create a pull request."));
+    showResult(result, messages, !parsed.reviewedDate);
     $("ce-step3-title").scrollIntoView({ block: "start" });
   }
 
@@ -779,7 +884,7 @@
     if (!state.section || !state.reviewerFile) return null;
     const errors = isData()
       ? kindOf().check(state.data).filter((problem) => problem.level === "error")
-      : contentText.check($("ce-text").value, state.source).filter((problem) => problem.level === "error");
+      : wordingProblems($("ce-text").value).filter((problem) => problem.level === "error");
     if (errors.length) {
       showResult(box, "Fix the problems under Checks in step 2 before downloading the files.", true);
       return null;
@@ -794,6 +899,18 @@
   }
 
   function downloadUpdatedFile() {
+    if (state.reviewerFile && state.reviewerFile.reviewOnly) {
+      const reviewed = $("ce-reviewed").value;
+      if (!isRealDate(reviewed)) {
+        showResult($("ce-reviewer-result"), "Enter the date reviewed in step 2 before downloading the file.", true);
+        $("ce-reviewed").focus();
+        return;
+      }
+      const by = [$("ce-name").value.trim(), $("ce-title").value.trim()].filter(Boolean).join(", ");
+      const built = contentText.toFile(state.original, state.source, { date: reviewed, reviewedBy: by || "not recorded" });
+      downloadText(state.section.file, built.file, "text/html;charset=utf-8");
+      return;
+    }
     const details = readyToDownload();
     if (!details) return;
     if (isData()) {
@@ -1064,8 +1181,8 @@
       button.addEventListener("click", () => applyFormat(button.getAttribute("data-format")));
     });
     $("ce-start-over").addEventListener("click", () => {
-      if ($("ce-text").value !== state.original && !window.confirm("Start over? This brings back the current wording and removes your changes.")) return;
-      $("ce-text").value = state.original;
+      if ($("ce-text").value !== state.starting && !window.confirm("Start over? This brings back the current wording and removes your changes.")) return;
+      $("ce-text").value = state.starting;
       update();
       $("ce-text").focus();
     });
@@ -1107,6 +1224,7 @@
       if (hasUnsentEdits()) { event.preventDefault(); event.returnValue = ""; }
     });
     $("ce-reviewer-name").textContent = reviewer.name || "the syllabus builder reviewer";
+    ["ce-mode-edit", "ce-mode-review"].forEach((id) => $(id).addEventListener("change", () => setMode($("ce-mode-review").checked)));
     setUpTooltips();
     setUpReportProblem();
   }

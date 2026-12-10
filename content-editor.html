@@ -52,6 +52,17 @@
         </div>
       </div>
 
+      <fieldset class="ce-mode" id="ce-mode">
+        <legend>What do you need to do?</legend>
+        <label><input type="radio" name="ce-mode" id="ce-mode-edit" value="edit" checked> Change the wording</label>
+        <label id="ce-mode-review-label"><input type="radio" name="ce-mode" id="ce-mode-review" value="review"> The wording is still correct: only record the date I reviewed it</label>
+        <div id="ce-review-area" class="ce-review-area" hidden>
+          <label for="ce-reviewed">Date reviewed</label>
+          <p class="cd-hint" id="ce-reviewed-hint">The day you read the current wording and found it correct. Nothing in instructors’ syllabi changes; the section’s “Last reviewed” date is updated.</p>
+          <input type="date" id="ce-reviewed" aria-describedby="ce-reviewed-hint">
+        </div>
+      </fieldset>
+
       <div class="ce-columns" id="ce-text-area">
         <div class="ce-edit-column">
           <details class="ce-help" id="ce-format-help-box" open>
@@ -96,11 +107,13 @@
 
     <!-- Step 3 -->
     <section class="ce-step" id="ce-step3" aria-labelledby="ce-step3-title" hidden>
-      <h2 id="ce-step3-title"><span class="ce-step-number">3</span> Review and send</h2>
+      <h2 id="ce-step3-title"><span class="ce-step-number">3</span> <span id="ce-step3-title-text">Review and send</span></h2>
 
-      <h3 id="ce-diff-title">Your changes</h3>
-      <p id="ce-diff-summary" class="ce-diff-summary"></p>
-      <div id="ce-diff" class="ce-diff" role="region" aria-labelledby="ce-diff-title" tabindex="0"></div>
+      <div id="ce-changes">
+        <h3 id="ce-diff-title">Your changes</h3>
+        <p id="ce-diff-summary" class="ce-diff-summary"></p>
+        <div id="ce-diff" class="ce-diff" role="region" aria-labelledby="ce-diff-title" tabindex="0"></div>
+      </div>
 
       <div class="ce-sender">
         <div class="ce-field">
@@ -111,13 +124,13 @@
           <label for="ce-title">Your title or office</label>
           <input type="text" id="ce-title" autocomplete="organization-title" required>
         </div>
-        <div class="ce-field">
+        <div class="ce-field" id="ce-effective-field">
           <label for="ce-effective">Effective date</label>
           <p class="cd-hint" id="ce-effective-hint">The first day this change should appear in syllabi. The reviewer publishes it on or after this date.</p>
           <input type="date" id="ce-effective" required aria-describedby="ce-effective-hint">
         </div>
         <div class="ce-field ce-field-wide">
-          <label for="ce-reason">What changed, and why <span class="ce-optional">(optional)</span></label>
+          <label for="ce-reason"><span id="ce-reason-label-text">What changed, and why</span> <span class="ce-optional">(optional)</span></label>
           <textarea id="ce-reason" rows="3"></textarea>
         </div>
       </div>
