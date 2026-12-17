@@ -25,6 +25,8 @@ const FORBIDDEN_TAGS = new Set(["script", "style", "iframe", "frame", "object", 
 const VOID_TAGS = new Set(["br"]);
 const VAGUE_LINK_TEXT = /^(here|click here|link|this link|more|read more)$/i;
 const PLACEHOLDERS = [/\bXXX+\b/, /\bYOUR (COURSE )?NAME\b/, /\bCOURSE NAME\b/, /\bGIVE (WITHDRAWAL )?DATE\b/, /\bGIVE TIME\b/, /\bLIST ASSIGNMENT\b/, /\bDATE & TIME\b/, /\bTBD\b/];
+/* Manifest keys that name an FAQs file (builder FAQs, College Content Editor FAQs). */
+const FAQ_KEYS = ["faqFile", "contentEditorFaqFile"];
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -330,9 +332,10 @@ async function checkManifest() {
     else if (!(await exists(join(CONTENT, section.placeholderFile)))) report("error", file, 1, `Section "${section.id}": placeholderFile content/${section.placeholderFile} does not exist.`);
     if (section.pending !== true) report("warning", file, 1, `Section "${section.id}" is no longer pending; remove its placeholderFile.`);
   }
-  if (manifest.faqFile) {
-    files.add(manifest.faqFile);
-    if (!(await exists(join(CONTENT, manifest.faqFile)))) report("error", file, 1, `faqFile content/${manifest.faqFile} does not exist.`);
+  for (const key of FAQ_KEYS) {
+    if (!manifest[key]) continue;
+    files.add(manifest[key]);
+    if (!(await exists(join(CONTENT, manifest[key])))) report("error", file, 1, `${key} content/${manifest[key]} does not exist.`);
   }
   if (manifest.academicCalendarFile && !(await exists(join(CONTENT, manifest.academicCalendarFile)))) {
     report("error", file, 1, `academicCalendarFile content/${manifest.academicCalendarFile} does not exist.`);
@@ -416,7 +419,7 @@ async function checkVersions(manifest) {
   }
 }
 
-/* ---------- Instructor FAQs (content/faq.html) ---------- */
+/* ---------- FAQs (content/faq.html for instructors, content/content-editor-faq.html for content owners) ---------- */
 
 /*
  * The FAQs use the normal answer tags plus section/h2 (topics) and div/h3 (questions).
@@ -487,8 +490,9 @@ if (manifest) {
     }
     if (section.file && await exists(path)) checkFragment(path, await readFile(path, "utf8"));
   }
-  if (manifest.faqFile) {
-    const path = join(CONTENT, manifest.faqFile);
+  for (const key of FAQ_KEYS) {
+    if (!manifest[key]) continue;
+    const path = join(CONTENT, manifest[key]);
     if (await exists(path)) checkFaq(path, await readFile(path, "utf8"));
   }
   if (manifest.academicCalendarFile) {

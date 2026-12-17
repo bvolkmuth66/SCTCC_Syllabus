@@ -1,7 +1,11 @@
 /*
- * SCTCC Syllabus Builder — FAQs window (faq.html)
+ * SCTCC Syllabus Builder — FAQs window (faq.html and content-editor-faq.html)
  *
- * Reads content/faq.html (maintained by the content owner), sanitizes each answer with
+ * Each FAQs page names its questions file on <body>:
+ *   data-faq-manifest-key  the content-manifest.json key that names the file (default "faqFile")
+ *   data-faq-default       the file to use if the manifest doesn't name one (default "faq.html")
+ * The builder's FAQs read content/faq.html; the College Content Editor's FAQs read
+ * content/content-editor-faq.html. This script reads that file, sanitizes each answer with
  * the same allowlist as college content, and shows the questions as a searchable list.
  *   - Search matches every word typed, in the question, the answer, or the topic.
  *   - Matches are highlighted; matching answers open when there are only a few.
@@ -287,11 +291,13 @@
     const config = (window.SCTCC && window.SCTCC.config) || {};
     try {
       const base = new URL(config.contentBaseUrl || "./content/", window.location.href);
-      /* The manifest names the FAQ file (faqFile); fall back to faq.html. */
-      let fileName = DEFAULT_FAQ_FILE;
+      /* The manifest names the FAQ file (faqFile, or the page's own key); fall back to the page's default. */
+      const manifestKey = document.body.dataset.faqManifestKey || "faqFile";
+      const defaultFile = document.body.dataset.faqDefault || DEFAULT_FAQ_FILE;
+      let fileName = SAFE_FILE.test(defaultFile) ? defaultFile : DEFAULT_FAQ_FILE;
       try {
         const manifest = await (await fetch(new URL(config.manifestFile || "content-manifest.json", base), { cache: "no-cache" })).json();
-        if (manifest && SAFE_FILE.test(manifest.faqFile || "")) fileName = manifest.faqFile;
+        if (manifest && SAFE_FILE.test(manifest[manifestKey] || "")) fileName = manifest[manifestKey];
       } catch (manifestError) { /* use the default name */ }
       const url = new URL(fileName, base);
       const response = await fetch(url, { cache: "no-cache" });
@@ -309,7 +315,7 @@
       document.body.classList.add("faq-ready");
     } catch (error) {
       $("faq-list").replaceChildren(el("p", { class: "faq-error", role: "alert" },
-        "The FAQs could not be loaded. Check that you are online and that the builder was opened from its web address, then reload this window."));
+        "The FAQs could not be loaded. Check that you are online and that this page was opened from its web address, then reload this window."));
       $("faq-count").textContent = "";
     }
   }

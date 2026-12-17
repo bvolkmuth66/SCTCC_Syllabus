@@ -116,6 +116,7 @@ a.ce-report {
   color: #fff; font-weight: 700; text-decoration: none;
 }
 a.ce-report:hover { background: #fff; color: var(--sctcc-primary); }
+.ce-header-actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; }
 a.ce-report:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 .ce-help { margin: 0.6rem 0; }

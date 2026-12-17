@@ -15,14 +15,17 @@
       <h1>College Content Editor</h1>
       <p>For the SCTCC offices that own the college wording in every syllabus</p>
     </div>
-    <a class="ce-report" id="ce-report-problem" href="#" target="_blank" rel="noopener" hidden>Report a problem<span class="visually-hidden"> (opens in a new tab)</span></a>
+    <div class="ce-header-actions">
+      <a class="ce-report" id="ce-faq-link" href="content-editor-faq.html" target="sctccContentEditorFaq" data-faq-link>FAQs<span class="visually-hidden"> (opens in a new window)</span></a>
+      <a class="ce-report" id="ce-report-problem" href="#" target="_blank" rel="noopener" hidden>Report a problem<span class="visually-hidden"> (opens in a new tab)</span></a>
+    </div>
   </header>
 
   <main id="ce-main" class="ce-main" tabindex="-1">
     <section class="ce-intro" aria-labelledby="ce-intro-title">
       <h2 id="ce-intro-title" class="visually-hidden">About this editor</h2>
       <p><strong>Nothing you do here changes anyone’s syllabus.</strong> You edit a copy of your section: wording as plain text, and dates and lists in a form. When you send it, your change goes by email to the reviewer, <span id="ce-reviewer-name">the syllabus builder reviewer</span>, who checks it and then publishes it. Until then the current wording stays in place.</p>
-      <p>You can’t break anything: if you lose your way, choose <strong>Start over</strong> to bring back the current version.</p>
+      <p>You can’t break anything: if you lose your way, choose <strong>Start over</strong> to bring back the current version. Questions? <a href="content-editor-faq.html" target="sctccContentEditorFaq" data-faq-link>Search the College Content Editor FAQs<span class="visually-hidden"> (opens in a new window)</span></a>.</p>
     </section>
 
     <div id="ce-load-error" class="ce-notice ce-error" role="alert" hidden></div>
@@ -153,7 +156,7 @@
     <!-- Reviewer -->
     <details class="ce-reviewer" id="ce-reviewer">
       <summary>For the reviewer: open a change that was sent to you</summary>
-      <p>Open the <code>.txt</code> copy attached to the email, or paste the whole change from the email, from “SCTCC college content change” to “END OF CHANGE”, and choose <strong>Open this change</strong>. It opens above with its changes shown (wording, dates, or lists). Then download the two updated files, the section and <code>content-manifest.json</code>, and upload both to the <code>content</code> folder on GitHub in one pull request.</p>
+      <p>Open the <code>.txt</code> copy attached to the email, or paste the whole change from the email, from “SCTCC college content change” to “END OF CHANGE”, and choose <strong>Open this change</strong>. It opens above with its changes shown (wording, dates, or lists). Then download the two updated files, the section and <code>content-manifest.json</code>, and upload both to the <code>content</code> folder on GitHub in one pull request. <a href="content-editor-faq.html#topic-reviewer" target="sctccContentEditorFaq" data-faq-link>Reviewer FAQs<span class="visually-hidden"> (opens in a new window)</span></a></p>
       <div class="ce-field">
         <label for="ce-submission-file">Open the attached copy of the change (.txt)</label>
         <input type="file" id="ce-submission-file" accept=".txt,text/plain">
@@ -177,5 +180,6 @@
   <script src="js/content-data-editor.js"></script>
   <script src="js/docx-writer.js"></script>
   <script src="js/content-editor.js"></script>
+  <script src="js/faq-link.js"></script>
 </body>
 </html>

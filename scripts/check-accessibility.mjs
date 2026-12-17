@@ -7,7 +7,7 @@
  *   2. opens the builder in Chromium with the sample course,
  *   3. runs axe-core against the WCAG rules listed in AXE_TAGS on the start screen,
  *      the instructor view (every editor group open), the check results, the
- *      calendar workspace, the FAQs window, and the student view,
+ *      calendar workspace, the FAQs windows, the College Content Editor, and the student view,
  *   4. saves the student view as a tagged PDF (reports/sample-syllabus.pdf) for
  *      scripts/check-pdf.py and for people to review.
  *
@@ -157,6 +157,19 @@ async function main() {
     await editor.evaluate(() => { const t = document.getElementById("ce-text"); t.value += "\nA new sentence with **bold** words."; t.dispatchEvent(new Event("input")); });
     await editor.waitForTimeout(900);
     results.push(await runAxe(editor, axeSource, "College Content Editor (section open, change made)"));
+
+    /* 6b. The College Content Editor's own FAQs window. */
+    const [editorFaq] = await Promise.all([
+      editor.context().waitForEvent("page"),
+      editor.click("#ce-faq-link")
+    ]);
+    editorFaq.on("pageerror", (error) => pageErrors.push(`Content editor FAQs: ${error}`));
+    await editorFaq.waitForSelector("body.faq-ready", { timeout: 15000 });
+    results.push(await runAxe(editorFaq, axeSource, "College Content Editor FAQs (all questions)"));
+    await editorFaq.fill("#faq-query", "effective date");
+    await editorFaq.waitForTimeout(900);
+    results.push(await runAxe(editorFaq, axeSource, "College Content Editor FAQs (search with answers open)"));
+    await editorFaq.close();
     await editor.close();
 
     /* 7. Student view, then the PDF made from it. */
