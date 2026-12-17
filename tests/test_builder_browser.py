@@ -347,7 +347,7 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
     with reviewer.page.expect_download() as info:
         reviewer.page.click("#ce-download-file")
     download = info.value
-    assert download.suggested_filename == "academic-calendar.json"
+    assert download.suggested_filename == "academic-calendar-effective-2027-01-04.json", "a future change is a scheduled version"
     data = json.loads(open(download.path(), encoding="utf-8").read())
     fall = next(term for term in data["terms"] if term["term"] == "Fall" and term["year"] == "2026")
     assert fall["lastDayToDrop"] == "2026-09-04" and fall["lastDayToWithdraw"] == "2026-11-06"
@@ -359,7 +359,10 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
     with reviewer.page.expect_download() as info:
         reviewer.page.click("#ce-download-manifest")
     manifest = json.loads(open(info.value.path(), encoding="utf-8").read())
-    assert manifest["dataVersions"]["academic-calendar.json"] == {"version": "2027.01.04", "effectiveDate": "2027-01-04"}
+    assert manifest["dataVersions"]["academic-calendar.json"] == {
+        "version": "2026.11.25",
+        "scheduled": [{"file": "academic-calendar-effective-2027-01-04.json", "version": "2027.01.04", "effectiveDate": "2027-01-04"}]
+    }, manifest["dataVersions"]
     assert manifest["history"][0]["title"] == "Important dates (academic calendar)"
     assert data["owner"].startswith("Academic Affairs")
     reviewer.close()
@@ -545,8 +548,10 @@ def wording_change_survives_email_and_publishes_with_version(browser, base):
         assert "Effective January 4, 2027" in result and "email changed this text" not in result, result
         assert r.page.eval_on_selector_all("#ce-preview p", "ps => ps.length") == 2, "wrapped lines are joined again"
         assert r.page.input_value("#ce-effective") == "2027-01-04" and r.page.input_value("#ce-name") == "Pat Example"
+        assert "syllabi keep the current wording until January 4, 2027" in result, result
         with r.page.expect_download() as info:
             r.page.click("#ce-download-file")
+        assert info.value.suggested_filename == "academic-integrity-effective-2027-01-04.html", info.value.suggested_filename
         section_file = open(info.value.path(), encoding="utf-8").read()
         assert "VERSION: 2027.01.04" in section_file and "EFFECTIVE: 2027-01-04" in section_file, section_file[:600]
         assert "Complaint and grievance policy and procedure</a>" in section_file
@@ -556,40 +561,192 @@ def wording_change_survives_email_and_publishes_with_version(browser, base):
         manifest = json.loads(open(info.value.path(), encoding="utf-8").read())
         r.close()
 
+        # The section keeps its current version; the change waits as a scheduled version.
         entry = next(section for section in manifest["sections"] if section["id"] == "academic-integrity")
-        assert entry["version"] == "2027.01.04" and entry["effectiveDate"] == "2027-01-04", entry
+        assert entry["version"] == "2026.07" and "effectiveDate" not in entry, entry
+        assert entry["scheduled"] == [{"file": "academic-integrity-effective-2027-01-04.html", "version": "2027.01.04", "effectiveDate": "2027-01-04"}], entry
         latest = manifest["history"][0]
         assert latest["file"] == "academic-integrity.html" and latest["contentVersion"] == manifest["contentVersion"], latest
+        assert latest["scheduledFile"] == "academic-integrity-effective-2027-01-04.html", latest
         assert latest["editedBy"] == "Pat Example, Campus Life" and latest["summary"] == "Descriptive link words.", latest
 
         # Uploading the section without the manifest fails the content check; both together pass.
-        open(os.path.join(folder, "content", "academic-integrity.html"), "w", encoding="utf-8").write(section_file)
+        open(os.path.join(folder, "content", "academic-integrity-effective-2027-01-04.html"), "w", encoding="utf-8").write(section_file)
         code, output = content_check(folder)
         assert code == 1 and "Upload the content-manifest.json" in output, output
         open(os.path.join(folder, "content", "content-manifest.json"), "w", encoding="utf-8").write(json.dumps(manifest, indent=2) + "\n")
         code, output = content_check(folder)
         assert code == 0, output
 
-        # The builder shows the new wording, and a syllabus saved before the change says what changed.
-        b = Page(browser, site)
+        # Before January 4, 2027 the builder keeps the current wording and lists the coming change.
+        before = Page(browser, site, "?contentDate=2027-01-03")
+        before.page.click("[data-start='sample']")
+        before.page.wait_for_timeout(800)
+        assert before.page.get_by_role("link", name="Complaint and grievance policy and procedure").count() == 0
+        status = before.page.text_content("#builder-status-body")
+        assert "Coming changes" in status and "College Academic Integrity Policy, version 2027.01.04, effective January 4, 2027" in status, status
+        assert "as of January 3, 2027" in status, status
+        assert "Latest change: Academic Calendar and eServices" in status, status
+        before_version = before.page.evaluate("""async () => {
+            const content = await SCTCC.contentLoader.loadContent(SCTCC.config);
+            return content.contentVersion;
+        }""")
+        assert before_version == "2026.12.10-2", before_version
+        before.close()
+
+        # From January 4, 2027 the builder shows the new wording, and a syllabus saved before says what changed.
+        b = Page(browser, site, "?contentDate=2027-01-04")
         b.page.click("[data-start='sample']")
         b.page.wait_for_timeout(800)
         assert b.page.get_by_role("link", name="Complaint and grievance policy and procedure").count() == 1
         warning = b.page.evaluate("""async () => {
-            const manifest = await (await fetch('content/content-manifest.json')).json();
-            const old = SCTCC.createExportEnvelope(SCTCC.createEmptySyllabusData(), '2026.11');
-            return SCTCC.validateSyllabusData(old, { currentContentVersion: manifest.contentVersion, contentHistory: manifest.history }).warnings.join(' ');
+            const content = await SCTCC.contentLoader.loadContent(SCTCC.config);
+            const old = SCTCC.createExportEnvelope(SCTCC.createEmptySyllabusData(), '2026.12.10-2');
+            return content.contentVersion + ' | ' + SCTCC.validateSyllabusData(old, { currentContentVersion: content.contentVersion, contentHistory: content.history }).warnings.join(' ');
         }""")
         status = b.page.text_content("#builder-status-body")
         assert "Latest change: College Academic Integrity Policy, version 2027.01.04, effective January 4, 2027" in status, status
+        assert "Coming changes" not in status, status
+        assert warning.startswith(manifest["contentVersion"] + " | "), warning
         assert "Changed: College Academic Integrity Policy (effective January 4, 2027)" in warning, warning
         b.close()
 
-        # Opened again, the editor shows the new version and the change history.
+        # Opened again before the date, the editor edits the current version and shows the coming change.
         again = wording_page(browser, site, "academic-integrity")
         info = again.text("#ce-section-info")
-        assert "2027.01.04, effective January 4, 2027" in info and "Descriptive link words." in info, info
+        assert "2026.07" in info, info
+        assert "Coming changes" in info and "2027.01.04, takes effect January 4, 2027" in info and "Descriptive link words." in info, info
+        assert "Complaint and grievance policy and procedure" not in again.page.input_value("#ce-text")
         again.close()
+    finally:
+        server.shutdown()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@test
+def scheduled_versions_wait_for_their_effective_date(browser, base):
+    import datetime
+    today = datetime.date.today().isoformat()
+    folder, server, site = site_copy()
+    content = os.path.join(folder, "content")
+    try:
+        def write(name, text):
+            open(os.path.join(content, name), "w", encoding="utf-8").write(text)
+
+        def scheduled_copy(name, version, effective, words):
+            text = open(os.path.join(content, name), encoding="utf-8").read()
+            text = re.sub(r"VERSION: \S+", f"VERSION: {version}\n  EFFECTIVE: {effective}", text, count=1)
+            return text.rstrip() + f"\n<p>{words}</p>\n"
+
+        # Pulse App: one scheduled version that has arrived, one far in the future.
+        write("pulse-app-effective-2026-12-01.html", scheduled_copy("pulse-app.html", "2026.12.01", "2026-12-01", "Arrived pulse words."))
+        write("pulse-app-effective-2099-01-04.html", scheduled_copy("pulse-app.html", "2099.01.04", "2099-01-04", "Far future pulse words."))
+        # The pending AI policy gets its first college statement, effective in the future.
+        write("ai-policy-effective-2099-01-04.html", "<!--\n  SECTION: AI Policy\n  VERSION: 2099.01.04\n  EFFECTIVE: 2099-01-04\n-->\n<p>College AI rule for testing.</p>\n")
+        # The academic calendar: a scheduled version with a different owner line.
+        calendar = json.load(open(os.path.join(content, "academic-calendar.json"), encoding="utf-8"))
+        calendar.update(owner="Scheduled owner", version="2099.01.04", effectiveDate="2099-01-04")
+        write("academic-calendar-effective-2099-01-04.json", json.dumps(calendar, indent=2) + "\n")
+
+        manifest = json.load(open(os.path.join(content, "content-manifest.json"), encoding="utf-8"))
+        sections = {section["id"]: section for section in manifest["sections"]}
+        sections["pulse-app"]["scheduled"] = [
+            {"file": "pulse-app-effective-2099-01-04.html", "version": "2099.01.04", "effectiveDate": "2099-01-04"},
+            {"file": "pulse-app-effective-2026-12-01.html", "version": "2026.12.01", "effectiveDate": "2026-12-01"}]
+        sections["ai-policy"]["scheduled"] = [{"file": "ai-policy-effective-2099-01-04.html", "version": "2099.01.04", "effectiveDate": "2099-01-04"}]
+        manifest["dataVersions"]["academic-calendar.json"]["scheduled"] = [
+            {"file": "academic-calendar-effective-2099-01-04.json", "version": "2099.01.04", "effectiveDate": "2099-01-04"}]
+        entry = lambda version, effective, title, file, scheduled, n: {
+            "contentVersion": f"2026.12.16-{n}", "published": "2026-12-16", "file": file, "title": title,
+            "version": version, "effectiveDate": effective, "scheduledFile": scheduled}
+        manifest["history"] = [
+            entry("2099.01.04", "2099-01-04", "Important dates (academic calendar)", "academic-calendar.json", "academic-calendar-effective-2099-01-04.json", 5),
+            entry("2099.01.04", "2099-01-04", "AI Policy", "ai-policy.html", "ai-policy-effective-2099-01-04.html", 4),
+            entry("2099.01.04", "2099-01-04", "Pulse App for D2L", "pulse-app.html", "pulse-app-effective-2099-01-04.html", 3),
+            entry("2026.12.01", "2026-12-01", "Pulse App for D2L", "pulse-app.html", "pulse-app-effective-2026-12-01.html", 2),
+        ] + manifest["history"]
+        manifest["contentVersion"] = "2026.12.16-5"
+        write("content-manifest.json", json.dumps(manifest, indent=2) + "\n")
+        code, output = content_check(folder)
+        assert code == 0, output
+
+        # Today: the version that has arrived is used, the far-future ones wait.
+        b = Page(browser, site)
+        b.page.click("[data-start='sample']")
+        b.page.wait_for_timeout(800)
+        now = b.page.evaluate("""async () => {
+            const c = await SCTCC.contentLoader.loadContent(SCTCC.config);
+            const pulse = c.sections.find((s) => s.definition.id === 'pulse-app');
+            const ai = c.sections.find((s) => s.definition.id === 'ai-policy');
+            return { pulse: pulse.fragment.textContent, aiPending: ai.pending === true, owner: c.academicCalendar.owner,
+                     version: c.contentVersion, waiting: c.waiting.map((w) => w.title + ' ' + w.effectiveDate).sort(), errors: c.errors };
+        }""")
+        assert "Arrived pulse words." in now["pulse"] and "Far future" not in now["pulse"], now
+        assert now["aiPending"] and now["owner"].startswith("Academic Affairs") and not now["errors"], now
+        assert now["version"] == "2026.12.16-2", "the newest change in effect is the arrived Pulse version"
+        assert now["waiting"] == ["Artificial Intelligence (AI) Policy 2099-01-04", "Important dates (academic calendar) 2099-01-04", "Pulse App for D2L 2099-01-04"], now
+        body = b.page.inner_text("main")
+        assert "Arrived pulse words." in body and "Far future pulse words." not in body, "the syllabus shows the version in effect"
+        status = b.page.text_content("#builder-status-body")
+        assert "Coming changes" in status and "Pulse App for D2L, version 2099.01.04, effective January 4, 2099" in status, status
+        assert "Content date" not in status, "no notice on today's date"
+        b.close()
+
+        # On the far-future date every scheduled version is in effect, and the AI policy is no longer pending.
+        later = Page(browser, site, "?contentDate=2099-01-04")
+        then = later.page.evaluate("""async () => {
+            const c = await SCTCC.contentLoader.loadContent(SCTCC.config);
+            const pulse = c.sections.find((s) => s.definition.id === 'pulse-app');
+            const ai = c.sections.find((s) => s.definition.id === 'ai-policy');
+            return { pulse: pulse.fragment.textContent, ai: ai.fragment ? ai.fragment.textContent : '', aiPending: ai.pending === true,
+                     owner: c.academicCalendar.owner, version: c.contentVersion, waiting: c.waiting.length };
+        }""")
+        assert "Far future pulse words." in then["pulse"] and "Arrived pulse words." not in then["pulse"], then
+        assert not then["aiPending"] and "College AI rule for testing." in then["ai"], then
+        assert then["owner"] == "Scheduled owner" and then["version"] == "2026.12.16-5" and then["waiting"] == 0, then
+        later.close()
+
+        # The editor starts from the version in effect today; a change effective today replaces it
+        # and drops the scheduled version that had arrived, but keeps the far-future one.
+        p = wording_page(browser, site, "pulse-app")
+        info = p.text("#ce-section-info")
+        assert "2026.12.01, effective December 1, 2026" in info and "takes effect January 4, 2099" in info, info
+        text = p.page.input_value("#ce-text")
+        assert "Arrived pulse words." in text, text
+        p.page.fill("#ce-text", text.replace("Arrived pulse words.", "Arrived pulse words, edited."))
+        p.page.fill("#ce-name", "Pat Example")
+        p.page.fill("#ce-title", "eLearning")
+        p.page.fill("#ce-effective", today)
+        submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
+        assert "Based on version: 2026.12.01" in submission, submission
+        p.close()
+        r = EditorPage(browser, site)
+        r.page.evaluate("document.querySelector('.ce-reviewer').open = true")
+        r.page.fill("#ce-submission", submission)
+        r.page.click("#ce-open-submission")
+        r.page.wait_for_selector("#ce-download-file:not([hidden])", timeout=10000)
+        r.page.wait_for_timeout(400)
+        with r.page.expect_download() as info:
+            r.page.click("#ce-download-file")
+        assert info.value.suggested_filename == "pulse-app.html", "a change effective today replaces the current file"
+        section_file = open(info.value.path(), encoding="utf-8").read()
+        with r.page.expect_download() as info:
+            r.page.click("#ce-download-manifest")
+        published = json.loads(open(info.value.path(), encoding="utf-8").read())
+        r.close()
+        pulse = next(section for section in published["sections"] if section["id"] == "pulse-app")
+        assert pulse["version"] == today.replace("-", ".") and pulse["effectiveDate"] == today, pulse
+        assert pulse["scheduled"] == [{"file": "pulse-app-effective-2099-01-04.html", "version": "2099.01.04", "effectiveDate": "2099-01-04"}], pulse
+        assert "Arrived pulse words, edited." in section_file
+        write("pulse-app.html", section_file)
+        write("content-manifest.json", json.dumps(published, indent=2) + "\n")
+        code, output = content_check(folder)
+        assert code == 0 and "pulse-app-effective-2026-12-01.html" in output and "can be deleted" in output, output
+
+        # A scheduled file uploaded without its manifest is an error.
+        write("turnitin-effective-2099-02-01.html", scheduled_copy("turnitin.html", "2099.02.01", "2099-02-01", "Orphan."))
+        code, output = content_check(folder)
+        assert code == 1 and "turnitin-effective-2099-02-01.html" in output and "would never take effect" in output, output
     finally:
         server.shutdown()
         shutil.rmtree(folder, ignore_errors=True)

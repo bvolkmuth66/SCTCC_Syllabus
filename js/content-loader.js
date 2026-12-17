@@ -6,6 +6,9 @@
  * 3. Reads the curator header comment (OWNER, LAST-REVIEWED, VERSION).
  * 4. Sanitizes the HTML with an allowlist. Scripts never run: DOMParser does not
  *    execute them, and the sanitizer drops them before anything reaches the page.
+ * 5. Holds college changes until their effective date: a section (or data file) may list
+ *    "scheduled" versions, each in its own file; the builder uses the newest one whose
+ *    effective date has arrived, and the prior version until then.
  */
 window.SCTCC = window.SCTCC || {};
 
@@ -372,13 +375,127 @@ window.SCTCC = window.SCTCC || {};
     }
   }
 
+  /* ---------- Changes that wait for their effective date ---------- */
+
+  /* A date as yyyy-mm-dd in the computer's own time zone. */
+  function localIsoDate(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+
+  /*
+   * The date that decides which college versions are in effect: today, unless the page
+   * address has ?contentDate=2027-01-04 (to preview a scheduled change before its date)
+   * or the configuration sets contentDate. Students never need either.
+   */
+  function contentDate(config) {
+    let requested = "";
+    try {
+      requested = new URLSearchParams(window.location.search).get("contentDate") || "";
+    } catch (error) { requested = ""; }
+    if (!ISO_DATE.test(requested) && config && typeof config.contentDate === "string") requested = config.contentDate;
+    return ISO_DATE.test(requested) ? requested : localIsoDate(new Date());
+  }
+
+  /*
+   * The scheduled versions of a section or data file, oldest effective date first.
+   * Entries without a safe file name or a real date are left out (the content check reports them).
+   */
+  function scheduledVersions(entry, fileNamePattern) {
+    const list = entry && Array.isArray(entry.scheduled) ? entry.scheduled : [];
+    return list
+      .filter((item) => item && typeof item.file === "string" && fileNamePattern.test(item.file)
+        && typeof item.effectiveDate === "string" && ISO_DATE.test(item.effectiveDate))
+      .slice()
+      .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+  }
+
+  /*
+   * Which version of a section or data file is in effect on `asOf`.
+   * entry: { file, version, effectiveDate, scheduled: [{ file, version, effectiveDate }] }.
+   * Returns { file, version, effectiveDate, scheduled (the version used, or null), waiting[] }.
+   */
+  function versionInEffect(entry, asOf, fileNamePattern) {
+    const list = scheduledVersions(entry, fileNamePattern || SAFE_FILE_NAME);
+    const arrived = list.filter((item) => item.effectiveDate <= asOf);
+    const chosen = arrived.length ? arrived[arrived.length - 1] : null;
+    return {
+      file: chosen ? chosen.file : entry.file,
+      version: chosen ? chosen.version || "" : entry.version || "",
+      effectiveDate: chosen ? chosen.effectiveDate : entry.effectiveDate || "",
+      scheduled: chosen,
+      waiting: list.filter((item) => item.effectiveDate > asOf)
+    };
+  }
+
+  /*
+   * The section as the builder should use it on `asOf`. When a scheduled version has arrived,
+   * its file and version replace the prior ones (and a pending section stops being pending).
+   * baseFile keeps the name the manifest and history use for the section.
+   */
+  function sectionInEffect(definition, asOf) {
+    const effect = versionInEffect(definition, asOf, SAFE_FILE_NAME);
+    const result = { ...definition, baseFile: definition.file, waiting: effect.waiting };
+    if (effect.scheduled) {
+      result.file = effect.file;
+      result.version = effect.version;
+      result.effectiveDate = effect.effectiveDate;
+      result.pending = false;
+      delete result.placeholderFile;
+    }
+    return result;
+  }
+
+  /* The file to load for a data file named in the manifest (academic calendar, AI practices). */
+  function dataFileInEffect(manifest, fileName, asOf) {
+    const entry = manifest.dataVersions && manifest.dataVersions[fileName];
+    if (!entry || typeof entry !== "object") return { file: fileName, waiting: [] };
+    const effect = versionInEffect({ ...entry, file: fileName }, asOf, /^[a-z0-9][a-z0-9-]*\.json$/);
+    return { file: effect.file, version: effect.version, effectiveDate: effect.effectiveDate, waiting: effect.waiting };
+  }
+
+  /*
+   * The change history as of `asOf`: changes whose effective date has not arrived are left
+   * out, and the rest are ordered by the day each one reached syllabi (the later of its
+   * publish and effective dates), newest first. The first entry's contentVersion is the
+   * version a saved syllabus records, so a scheduled change that arrives later still makes
+   * the builder say "College content has been updated" for syllabi saved before it.
+   */
+  function historyInEffect(manifest, asOf) {
+    const history = Array.isArray(manifest.history) ? manifest.history.filter((entry) => entry && typeof entry === "object") : [];
+    const reached = (entry) => {
+      const published = ISO_DATE.test(entry.published || "") ? entry.published : "";
+      const effective = ISO_DATE.test(entry.effectiveDate || "") ? entry.effectiveDate : "";
+      return published > effective ? published : effective;
+    };
+    return history
+      .map((entry, index) => ({ entry, index, reached: reached(entry) }))
+      .filter((item) => !item.reached || item.reached <= asOf)
+      .sort((a, b) => (b.reached || "").localeCompare(a.reached || "") || a.index - b.index)
+      .map((item) => item.entry);
+  }
+
+  /*
+   * The college content version the builder reports and saves with each syllabus.
+   * With no history, or a contentVersion the history doesn't know (a change made by hand),
+   * it is the manifest's own contentVersion; otherwise the newest change in effect.
+   */
+  function contentVersionInEffect(manifest, history) {
+    const all = Array.isArray(manifest.history) ? manifest.history : [];
+    const own = manifest.contentVersion || "";
+    if (!all.length || !all.some((entry) => entry && entry.contentVersion === own)) return own;
+    return history.length ? history[0].contentVersion || own : own;
+  }
+
   /*
    * Load the manifest and all fragments.
    * Never throws: problems are returned in `errors` so the page can show them
    * to instructors without exposing raw JavaScript errors to students.
    */
   async function loadContent(config) {
-    const outcome = { manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [] };
+    const outcome = {
+      manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [],
+      asOf: "", asOfIsNotToday: false, history: [], contentVersion: "", waiting: []
+    };
     try {
       const { manifest, problems } = await loadManifest(config);
       outcome.manifest = manifest;
@@ -391,14 +508,32 @@ window.SCTCC = window.SCTCC || {};
     }
 
     const baseUrl = resolveBaseUrl(config);
-    const definitions = outcome.manifest.sections.filter((section) => section && section.id);
+    const asOf = contentDate(config);
+    outcome.asOf = asOf;
+    outcome.asOfIsNotToday = asOf !== localIsoDate(new Date());
+    outcome.history = historyInEffect(outcome.manifest, asOf);
+    outcome.contentVersion = contentVersionInEffect(outcome.manifest, outcome.history);
+    const definitions = outcome.manifest.sections
+      .filter((section) => section && section.id)
+      .map((section) => sectionInEffect(section, asOf));
+    /* Changes published but waiting for their effective date, for the instructor's notes. */
+    outcome.waiting = definitions.flatMap((definition) => definition.waiting.map((item) => ({
+      title: definition.title || definition.id, file: definition.baseFile, version: item.version || "", effectiveDate: item.effectiveDate
+    })));
     outcome.sections = await Promise.all(definitions.map((definition) => loadSection(definition, baseUrl)));
     outcome.sections.forEach((section) => {
       if (section.error) outcome.errors.push(`${section.definition.title || section.definition.id} (${section.definition.file}): ${section.error}`);
     });
 
+    /* The academic calendar and AI practices can have scheduled versions too. */
+    const dataFile = (fileName, title) => {
+      const effect = dataFileInEffect(outcome.manifest, fileName, asOf);
+      effect.waiting.forEach((item) => outcome.waiting.push({ title, file: fileName, version: item.version || "", effectiveDate: item.effectiveDate }));
+      return effect.file;
+    };
+
     if (outcome.manifest.academicCalendarFile) {
-      const academic = await loadAcademicCalendar(outcome.manifest.academicCalendarFile, baseUrl);
+      const academic = await loadAcademicCalendar(dataFile(outcome.manifest.academicCalendarFile, "Important dates (academic calendar)"), baseUrl);
       outcome.academicCalendar = academic.calendar;
       outcome.errors.push(...academic.problems);
     }
@@ -408,7 +543,7 @@ window.SCTCC = window.SCTCC || {};
       outcome.errors.push(...grades.problems);
     }
     if (outcome.manifest.aiPracticesFile) {
-      const ai = await loadAiPractices(outcome.manifest.aiPracticesFile, baseUrl);
+      const ai = await loadAiPractices(dataFile(outcome.manifest.aiPracticesFile, "AI practices"), baseUrl);
       outcome.aiPractices = ai.practices;
       outcome.errors.push(...ai.problems);
     }
@@ -451,6 +586,11 @@ window.SCTCC = window.SCTCC || {};
   window.SCTCC.contentLoader = Object.freeze({
     loadContent,
     loadJsonFile,
+    contentDate,
+    versionInEffect,
+    sectionInEffect,
+    historyInEffect,
+    contentVersionInEffect,
     validateAcademicCalendar,
     sanitizeFragmentHtml,
     applyFieldTokens

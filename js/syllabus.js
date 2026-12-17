@@ -840,13 +840,25 @@
 
     if (manifest) {
       panel.appendChild(el("p", null,
-        "College content version ", el("strong", null, manifest.contentVersion || "unknown"),
+        "College content version ", el("strong", null, contentVersion() || "unknown"),
         ", last updated ", el("strong", null, manifest.lastUpdated || "unknown"),
         `. ${state.content.sections.filter((entry) => entry.fragment).length} of ${state.content.sections.filter((entry) => !entry.pending).length} sections loaded.`));
       const latest = contentHistory()[0];
       if (latest) {
         panel.appendChild(el("p", null, "Latest change: ", el("strong", null, String(latest.title || latest.file || "")),
           `, version ${latest.version || ""}, effective ${SCTCC.util.formatDate(latest.effectiveDate) || latest.effectiveDate || "date not recorded"}.`));
+      }
+      /* Published changes still waiting for their effective date; syllabi use the prior version until then. */
+      const waiting = (state.content.waiting || []).slice().sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+      if (waiting.length) {
+        panel.appendChild(el("p", null, el("strong", null, "Coming changes: "),
+          "these college changes are published and take effect on their dates. Until then your syllabus uses the current wording; after that, it updates by itself, and you should make a new PDF."));
+        panel.appendChild(el("ul", null, waiting.map((item) => el("li", null,
+          `${item.title}, version ${item.version || "not recorded"}, effective ${SCTCC.util.formatDate(item.effectiveDate) || item.effectiveDate}`))));
+      }
+      if (state.content.asOf && state.content.asOfIsNotToday) {
+        panel.appendChild(el("p", { class: "notice notice-warning" }, el("strong", null, "Content date: "),
+          `showing college content as of ${SCTCC.util.formatDate(state.content.asOf) || state.content.asOf}, not today (contentDate in the page address).`));
       }
     }
 
@@ -932,11 +944,17 @@
    */
 
   function contentVersion() {
+    /* The version in effect today: a change waiting for its effective date doesn't count yet. */
+    if (state.content.contentVersion) return state.content.contentVersion;
     return (state.content.manifest && state.content.manifest.contentVersion) || "";
   }
 
-  /* Published changes to college content, newest first (content-manifest.json "history"). */
+  /*
+   * Published changes to college content that are in effect, newest first
+   * (content-manifest.json "history", without changes waiting for their effective date).
+   */
   function contentHistory() {
+    if (Array.isArray(state.content.history)) return state.content.history;
     const history = state.content.manifest && state.content.manifest.history;
     return Array.isArray(history) ? history.filter((entry) => entry && typeof entry === "object") : [];
   }
