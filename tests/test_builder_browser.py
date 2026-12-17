@@ -186,6 +186,59 @@ def import_offers_update_from_catalog(browser, base):
 
 
 @test
+def fill_window_has_its_own_catalog_choice(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-course")
+    p.page.fill("#f-course-prefix", "MKAD 1240")  # in the 2025-26 catalog only
+    p.page.select_option("#f-course-term", "Spring")
+    p.page.select_option("#f-course-year", "2027")
+    p.page.click("#editor-course button[data-action='fill-from-catalog']")
+    p.page.wait_for_selector("#catalog-dialog[open]")
+    assert "is not in the 2026–27 Catalog. It is in the 2025–26 Catalog" in p.text("#catalog-dialog"), p.text("#catalog-dialog")
+    assert p.checks() == {}
+    p.page.select_option("#catalog-fill-choice", "2025-26")
+    p.page.wait_for_selector("#catalog-dialog [data-fill-action=apply]")
+    assert p.checks().get("title") is True, p.checks()
+    p.page.click("#catalog-dialog [data-fill-action=apply]")
+    p.page.wait_for_timeout(300)
+    assert p.page.input_value("#f-course-title") != ""
+    assert p.page.input_value("#f-course-catalogId") == "2025-26", "the window's choice is the same setting as Check against"
+    p.close()
+
+
+@test
+def fill_window_lists_what_the_catalog_leaves_out(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-course")
+    p.page.fill("#f-course-prefix", "SPEC 2850")  # variable credit, no outcomes in the catalog
+    p.page.click("#editor-course button[data-action='fill-from-catalog']")
+    p.page.wait_for_selector("#catalog-dialog[open]")
+    notes = p.text("#catalog-dialog .catalog-fill-notes")
+    assert "Credits" in notes and "Student learning outcomes" in notes, notes
+    assert "credits" not in p.checks() and "outcomes" not in p.checks()
+    p.page.click("#catalog-dialog [data-fill-action=cancel]")
+    p.close()
+
+
+@test
+def fill_reads_every_mntc_goal_area(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-course")
+    p.page.fill("#f-course-prefix", "ENGL 2315")  # "Goal Areas 6 and 7B"
+    p.page.select_option("#f-course-term", "Spring")
+    p.page.select_option("#f-course-year", "2027")
+    p.page.click("#editor-course button[data-action='fill-from-catalog']")
+    p.page.wait_for_selector("#catalog-dialog[open]")
+    p.page.click("#catalog-dialog [data-fill-action=apply]")
+    p.page.wait_for_timeout(300)
+    assert p.page.input_value("#f-course-mnTransferGoal") == "6 and 7B"
+    p.close()
+
+
+@test
 def catalog_choice_and_unpublished_year_notice(browser, base):
     p = Page(browser, base)
     p.start_blank()

@@ -2,8 +2,8 @@
  "id": "2026-27",
  "label": "2026–27 Catalog",
  "sourceUrl": "https://sctcc.edu/sites/default/files/uploads/doc/2026-08/Catalog_2026-27_access.pdf",
- "builtOn": "2026-12-08",
- "courseCount": 790,
+ "builtOn": "2026-12-17",
+ "courseCount": 803,
  "courses": {
   "ABCT 1520": {
    "code": "ABCT 1520",
@@ -5089,6 +5089,29 @@
     "other": 0
    }
   },
+  "DMSG 1400": {
+   "code": "DMSG 1400",
+   "title": "Introduction to Sonography & Echocardiography Profession",
+   "description": "This course will introduce students to the sonography field, covering the origins and evolution of Diagnostic Medical Sonography. The students will learn the sonographer profile, sonographer safety; legal, ethical, and legislative issues; current sonographic examinations; and basic patient care skills.",
+   "outcomes": [
+    "Explain the differences between accreditation, certification, and registration.",
+    "Identify ergonomic methods for prevention of musculoskeletal injuries in the field of sonography.",
+    "Explain how patients, peers, and other health care professionals interact in a considerate and professional manner.",
+    "Explain how culture and religion can influence health and illness.",
+    "Demonstrate awareness and understanding of medical ethics and professional confidentiality when dealing with patient care.",
+    "Define sonographic exams and procedures done in ultrasound department.",
+    "Discuss the importance of patient preparations for abdominal, obstetrics-gynecologic, vascular, and adult cardiac procedures.",
+    "Demonstrate the sonographer’s role and application of sterile procedures, infection control, and standard precautions."
+   ],
+   "prerequisites": "",
+   "corequisites": "",
+   "credits": {
+    "total": 2,
+    "lecture": 2,
+    "laboratory": 0,
+    "other": 0
+   }
+  },
   "DMSG 1402": {
    "code": "DMSG 1402",
    "title": "Ultrasound Cross-Sectional Anatomy I",
@@ -5446,6 +5469,31 @@
     "other": 0
    }
   },
+  "DVRS 2302": {
+   "code": "DVRS 2302",
+   "title": "Race and Ethnic Relations",
+   "description": "Meets the requirements for MN transfer curriculum Goal Area 7B. This interdisciplinary course analyzes the historical origins and social construction of race and ethnicity within a U.S. context. The content includes an examination of the impacts of institutional and structural racism, while distinguishing between individual prejudice and systemic inequality. An intersectional framework is used to examine how race, class, gender, and sexuality intersect and overlap within existing power structures. The course moves beyond theory, emphasizing the study of agency and relational skills, as well as the antiracist strategies needed to understand social movements and drive change.",
+   "outcomes": [
+    "Analyze the social construction and historical origins of racial, ethnic, and national identities to evaluate their impact on social stratification.",
+    "Evaluate forms of institutional discrimination within societal systems such as education, media, housing, or the legal system.",
+    "Examine the historical and contemporary contributions and resilience of Black, Indigenous, and other communities of color.",
+    "Explain how individual, institutional, and systemic factors - including racist cultural ideologies - reproduce racial and ethnic inequality.",
+    "Differentiate between individual prejudice and systemic racism to evaluate how power dynamics operate within social institutions.",
+    "Examine the significant challenges and contributions of groups experiencing racism and intersecting forms of oppression (e.g., sexism, ableism, classism).",
+    "Analyze how historical and contemporary structures of exclusion impact diverse identities and communities.",
+    "Critique existing communication materials to identify embedded racial biases and structures of exclusion.",
+    "Engage in self-reflected dialogue concerning racism and systemic privilege to develop interpersonal competencies.",
+    "Formulate socially just and antiracist strategies by evaluating and synthesizing the roles of social movements in driving systemic change."
+   ],
+   "prerequisites": "ENGL1308 and one of the following: READ0900, READ1308 or ESOL1120, or appropriate placement score.",
+   "corequisites": "",
+   "credits": {
+    "total": 3,
+    "lecture": 3,
+    "laboratory": 0,
+    "other": 0
+   }
+  },
   "EASC 1310": {
    "code": "EASC 1310",
    "title": "Meteorology",
@@ -5710,6 +5758,277 @@
     "lecture": 1,
     "laboratory": 0,
     "other": 0
+   }
+  },
+  "ECHO 1600": {
+   "code": "ECHO 1600",
+   "title": "Anatomy and Development of the Human Heart I",
+   "description": "The study of anatomy of the adult heart, basic embryology, cardiac physiology, the functions of circulation, coronary circulation, and an introduction to cardiac hemodynamics.",
+   "outcomes": [
+    "Identify the normal anatomy of the adult heart.",
+    "List anatomical variants of the human heart.",
+    "Identify sonographic appearances of the normal cardiovascular system.",
+    "Describe blood flow and electrical conduction through the heart.",
+    "List the major stages of fetal cardiovascular development.",
+    "Name the coronary arteries and distributions.",
+    "List heart valve anatomy and the functions.",
+    "Define normal heart and vascular measurements."
+   ],
+   "prerequisites": "",
+   "corequisites": "",
+   "credits": {
+    "total": 3,
+    "lecture": 3,
+    "laboratory": 0,
+    "other": 0
+   }
+  },
+  "ECHO 1605": {
+   "code": "ECHO 1605",
+   "title": "Echocardiographic Evaluation of Pathology I",
+   "description": "This course covers adult acquired cardiac pathologies. Topics include cardiovascular pathophysiology, quantitative measurements, and the application of 2-D, M-Mode, and Doppler. Students will gain essential skills in recognizing the sonographic signs of cardiovascular disease.",
+   "outcomes": [
+    "Describe the etiology, signs and symptoms, treatment, and echocardiographic features of common valvular and myocardial diseases.",
+    "Interpret sonographic appearances of the various cardiac diseases.",
+    "Discuss the criteria for recognition, evaluation, and quantification of heart disease.",
+    "Identify pathophysiology and hemodynamic consequences.",
+    "Interpret ventricular heart dysfunctions.",
+    "List lab findings with various cardiac diseases.",
+    "Describe sonographic findings as observed with cardiac trauma.",
+    "List treatments used when cardiac pathology is present."
+   ],
+   "prerequisites": "",
+   "corequisites": "",
+   "credits": {
+    "total": 3,
+    "lecture": 0,
+    "laboratory": 3,
+    "other": 0
+   }
+  },
+  "ECHO 1610": {
+   "code": "ECHO 1610",
+   "title": "Echocardiography Lab I",
+   "description": "An introduction to cardiovascular anatomy and physiology, including hemodynamics and spatial relationships of the normal adult heart. This class will prepare the beginning cardiac sonographer in the methods of collecting normal imaging views, data calculations, and measurements. The focus of this course when performing an echocardiogram includes special attention to machine instrumentation, image quality, and protocol. Scanning techniques are correlated and taught in laboratory sessions.",
+   "outcomes": [
+    "Illustrate aspects of patient care pertaining to sonography.",
+    "Illustrate proper machine instrumentation, transducer care, and maintenance.",
+    "Practice infection control.",
+    "Demonstrate scanning techniques using standard protocol guidelines.",
+    "Recognize proper scanning ergonomics.",
+    "Identify normal cardiac structures and functions in the normal heart.",
+    "Perform cardiovascular ultrasound scans on volunteer patients following set protocols.",
+    "Produce Doppler spectral waveforms and M-mode images of the adult heart.",
+    "Generate patient history, measurements, and comments on a sonographer report.",
+    "Interpret various pathologies through case study presentation."
+   ],
+   "prerequisites": "",
+   "corequisites": "",
+   "credits": {
+    "total": 4,
+    "lecture": 0,
+    "laboratory": 4,
+    "other": 0
+   }
+  },
+  "ECHO 1615": {
+   "code": "ECHO 1615",
+   "title": "Advanced Echocardiography",
+   "description": "This course provides instruction on advanced echocardiographic procedures. Students will learn about procedures, applications, interpretation, and technical report writing related to echocardiographic studies.",
+   "outcomes": [
+    "Describe the procedures and applications of stress echocardiography.",
+    "Identify alternate diagnostic modalities and their correlation with echocardiography.",
+    "Demonstrate the ability to write technical reports based upon the findings of the echocardiographic exam.",
+    "Identify normal and abnormal cardiac rhythm strips.",
+    "Discover the basic principles of EKG interpretation.",
+    "Identify cardiac arrhythmias on a rhythm strip.",
+    "Discuss pharmacology as it relates to echocardiographic studies.",
+    "Identify IV administration techniques."
+   ],
+   "prerequisites": "DMSG 1400. DMSG 1405, ECHO 1600, ECHO 1605.ECHO 1610",
+   "corequisites": "",
+   "credits": {
+    "total": 3,
+    "lecture": 3,
+    "laboratory": 0,
+    "other": 0
+   }
+  },
+  "ECHO 1620": {
+   "code": "ECHO 1620",
+   "title": "Echocardiographic Evaluation of Pathology II",
+   "description": "As a continuation of Echocardiographic Evaluation of Pathology I, Students will participate in an in-depth study of pathologies related to the adult heart, physiological symptoms, and outcomes. This course will focus on ultrasound findings, patient history, laboratory data, and other imaging modalities to help better understand how to interpret pathology. Emphasis will focus on normal and abnormal sonographic findings.",
+   "outcomes": [
+    "Describe the etiology, signs and symptoms, treatment, and echocardiographic features of selected diseases.",
+    "Integrate criteria for recognition, evaluation, and quantification.",
+    "Discover pertinent patient history and laboratory data that applies to cardiac imaging.",
+    "Determine measurements used when evaluating various cardiac pathologies.",
+    "Analyze Doppler characteristics used to interpret cardiac diseases.",
+    "Discover sonographic pathology findings through case study presentations.",
+    "Interpret what needs to be included in an echocardiography sonographer report.",
+    "Determine sonographic techniques and protocols used to evaluate the adult heart.",
+    "Analyze other imaging modalities to help better understand pathology findings."
+   ],
+   "prerequisites": "DMSG 1400. DMSG 1405, ECHO 1600, ECHO 1605.ECHO 1610",
+   "corequisites": "",
+   "credits": {
+    "total": 3,
+    "lecture": 3,
+    "laboratory": 0,
+    "other": 0
+   }
+  },
+  "ECHO 1625": {
+   "code": "ECHO 1625",
+   "title": "Echocardiography Lab II",
+   "description": "This course is a continuation of Echocardiography Lab I. Students will complete this course with an advanced understanding of transthoracic heart imaging, Doppler imaging, and the use of M-mode in a simulated lab following echocardiography protocols.",
+   "outcomes": [
+    "Perform proper ultrasound instrumentation, transducer care and maintenance.",
+    "Generate patient history, measurements, and comments on an echocardiographer report.",
+    "Discuss various cardiac pathology cases and interpret sonography images.",
+    "Identify cardiac structures and functions in the normal heart.",
+    "Demonstrate the use of M-mode for assessment of heart structures.",
+    "Distinguish between correct and incorrect ergonomic techniques.",
+    "Demonstrate the importance of infection control.",
+    "Illustrate patient care skills.",
+    "Identify correct ultrasound system optimization settings for diagnostic image quality.",
+    "Discuss normal hemodynamic parameters, including intracardiac pressures and oxygen saturation.",
+    "Identify the electrophysiologic pathways and their functions.",
+    "Identify the normal QRS complex and its relation to mechanical systole and diastole.",
+    "Identify the coronary arteries and their associated wall segments.",
+    "Demonstrate scanning techniques using standard protocol guidelines."
+   ],
+   "prerequisites": "DMSG 1400. DMSG 1405, ECHO 1600, ECHO 1605.ECHO 1610",
+   "corequisites": "",
+   "credits": {
+    "total": 4,
+    "lecture": 0,
+    "laboratory": 4,
+    "other": 0
+   }
+  },
+  "ECHO 1630": {
+   "code": "ECHO 1630",
+   "title": "Professional Clinical Development",
+   "description": "This course is an introduction to the aspects of echocardiography in a clinical setting. Students will observe the day-to-day operations at several clinical sites. Students will learn the techniques of performing an echocardiogram, determining machine technology, optimal machine settings, patient care, hospital policies, and echocardiography reporting.",
+   "outcomes": [
+    "Define the role of a diagnostic medical sonographer.",
+    "Recognize the obligations of the sonographer to patients, institution, and self.",
+    "Identify aptitudes, abilities and functional skills to be an echocardiography sonographer.",
+    "Identify the impact of cultural diversity in a clinical setting.",
+    "Analyze patient reactions to illness.",
+    "Apply infection control and safety measures when at a clinical setting.",
+    "Establish patient communication skills and teamwork in a clinical setting.",
+    "Recognize the various ultrasound exams that are completed in an ultrasound cardiac department.",
+    "Identify a variety of ergonomical scanning positions and different ultrasound equipment used in multiple cardiac departments.",
+    "Identify professional methods to overcome challenging situations in an echocardiography department.",
+    "Interpret normal and abnormal anatomy of the adult heart.",
+    "Analyze how an echocardiography report is written up."
+   ],
+   "prerequisites": "DMSG 1400. DMSG 1405, ECHO 1600, ECHO 1605.ECHO 1610",
+   "corequisites": "",
+   "credits": {
+    "total": 2,
+    "lecture": 0,
+    "laboratory": 0,
+    "other": 2
+   }
+  },
+  "ECHO 2400": {
+   "code": "ECHO 2400",
+   "title": "Special Procedures",
+   "description": "Students will gain proficiency in the techniques and applications of cardiac testing including the performance and interpretation of patient physical assessment. This course covers electrocardiography, stress testing, Holter monitoring, vital signs, cardiovascular pharmacology and transthoracic enhanced echocardiogram.",
+   "outcomes": [
+    "Discover the various non-invasive cardiac testing procedures.",
+    "Interpret normal and abnormal findings for cardiac imaging and testing.",
+    "List protocols used for special cardiac procedures.",
+    "Demonstrate the special functions on the ultrasound equipment to be used for cardiac testing.",
+    "Perform a physical exam to include vital signs, patient assessment, and history.",
+    "Demonstrate simulated protocols for stress and contrast-enhanced echocardiography for pre-and post-imaging without performing the actual maneuvers.",
+    "Construct a mock simulated report.",
+    "Describe treatment methods including pharmacologic agents.",
+    "Identify indications, contraindications, action, and side effects of generic and brand name cardiovascular drugs.",
+    "Identify the benefits of using 3D imaging."
+   ],
+   "prerequisites": "ECHO 1615, ECHO 1620. ECHO 1625. ECHO 1630.",
+   "corequisites": "",
+   "credits": {
+    "total": 5,
+    "lecture": 0,
+    "laboratory": 0,
+    "other": 5
+   }
+  },
+  "ECHO 2415": {
+   "code": "ECHO 2415",
+   "title": "Clinical Ultrasound Internship I",
+   "description": "Echocardiography students are assigned to various clinical rotations where they gain hands-on experience under the direction and supervision of assigned clinical preceptors. Students will focus on becoming proficient in the scanning of the adult heart. Emphasis will focus on students completing a clinical competency on a normal transthoracic echocardiogram, following a clinical facility protocol. Students will expand their scanning and patient care skills.",
+   "outcomes": [
+    "Conduct appropriate patient care in a hospital or clinical setting.",
+    "Demonstrate practical communication skills that enable effective cross-cultural work with health professionals and clients with backgrounds different from their own.",
+    "Demonstrate proper infection control practices in a clinical settings.",
+    "Participate in the day-to-day operations of an echocardiography department.",
+    "Display teamwork in an echocardiography department.",
+    "Perform transthoracic echocardiography exams.",
+    "Interpret normal and abnormal echocardiography findings.",
+    "Record patient history, measurements, and ultrasound findings on an echocardiography report.",
+    "Translate ultrasound findings to a reading physician.",
+    "Discover good ergonomic skills."
+   ],
+   "prerequisites": "ECHO 1615, ECHO 1620. ECHO 1625. ECHO 1630.",
+   "corequisites": "",
+   "credits": {
+    "total": 5,
+    "lecture": 0,
+    "laboratory": 0,
+    "other": 5
+   }
+  },
+  "ECHO 2420": {
+   "code": "ECHO 2420",
+   "title": "Echocardiography Registry Review",
+   "description": "This course will help students prepare to take the American Registry for Diagnostic Medical Sonography (ARDMS) or Cardiovascular Credentialing International (CCI) specialty examinations in Physics and Adult Echocardiography through this online course. It is designed to be used as an addition to your regular study and as a method to determine your strengths and weaknesses so that you can study more effectively for the board exams. This course will cover electronic testtaking skills and preparation. Student case study presentations will help students recognize pathology better at their clinical site and do well on their exams.",
+   "outcomes": [
+    "Apply test taking strategies to successfully complete registry exams and specialty exams.",
+    "Identify testing strengths and weaknesses through self-assessment and practice exams.",
+    "Perform mock examinations online.",
+    "Evaluate mock examination results.",
+    "Discover patient pathology through presentations of student case studies."
+   ],
+   "prerequisites": "ECHO 2400, ECHO 2415.",
+   "corequisites": "",
+   "credits": {
+    "total": 1,
+    "lecture": 0,
+    "laboratory": 0,
+    "other": 1
+   }
+  },
+  "ECHO 2425": {
+   "code": "ECHO 2425",
+   "title": "Clinical Ultrasound Internship II",
+   "description": "This is the final course in the Echocardiography Program. Students will focus on becoming proficient in the scanning of the adult heart. Students will perform various echocardiography exams under direct supervision of assigned preceptors. Upon completion of all required clinical competencies, students will be ready to enter the workforce as an entry-level echocardiography sonographer.",
+   "outcomes": [
+    "Demonstrate the critical thinking, cognitive, and psychomotor skills required for clinical work.",
+    "Apply appropriate patient care in a hospital or clinical setting.",
+    "Apply infection prevention techniques.",
+    "Interpret the impact of transcultural communications and beliefs on diagnosis and treatment.",
+    "Demonstrate sensitivity to diverse clinical populations.",
+    "Perform the day-to-day operations that are routinely done in an echocardiography department while being part of the team.",
+    "Perform all ultrasound echocardiography exams.",
+    "Record and process high quality images necessary for a diagnostic ultrasound examination.",
+    "Interpret ultrasound exams that are performed in an echocardiography department.",
+    "Determine normal and pathological conditions on sonograms that are routinely examined in an echocardiography department.",
+    "Record patient history, measurements, and ultrasound findings on a sonography report.",
+    "Translate ultrasound findings to a reading physician."
+   ],
+   "prerequisites": "ECHO 2400, ECHO 2415.",
+   "corequisites": "",
+   "credits": {
+    "total": 11,
+    "lecture": 0,
+    "laboratory": 0,
+    "other": 11
    }
   },
   "ECON 1310": {

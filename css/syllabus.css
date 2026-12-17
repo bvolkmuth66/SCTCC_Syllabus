@@ -1279,6 +1279,21 @@ button.missing-link:focus-visible {
   font-weight: 700;
 }
 
+.catalog-fill-choice {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.catalog-fill-notes {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--sctcc-border);
+}
+
+.catalog-fill-notes ul {
+  margin: 0.25rem 0 0;
+  max-width: 75ch;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 40rem) {

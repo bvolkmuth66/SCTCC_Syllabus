@@ -746,10 +746,14 @@ window.SCTCC = window.SCTCC || {};
     if (coreqs) propose("Credits, modality, dates, and requisites", "Corequisites", coreqs, (d) => { d.course.corequisites = coreqs; });
 
     const mntcText = clean(byKey("mntc").flatMap((s) => s.blocks).map((b) => b.text || "").join(" "));
-    const goal = /Goal\s+(?:Area\s+)?(\d{1,2}|[IVX]+)/i.exec(mntcText);
+    /* "Goal 6", "Goal Areas 6 and 8", "Goal 5 and Goal 7A", "Goal VI": every goal number, not just the first. */
+    const goalStart = mntcText.search(/\bGoals?\b/i);
+    const goals = goalStart < 0 ? [] : [...new Set([...mntcText.slice(goalStart).split(/\bof\b|[.;(]/i)[0].matchAll(/\b(10|[1-9][AB]?|[IVX]+)\b/gi)]
+      .map((match) => match[1].toUpperCase()))];
+    const goal = goals.length < 2 ? goals.join("") : `${goals.slice(0, -1).join(", ")} and ${goals[goals.length - 1]}`;
     if (goal && !/does not|doesn’t|n\/a/i.test(mntcText)) {
-      propose("Description and outcomes", "MnTC goal area (turns the section on)", goal[1], (d) => {
-        d.course.mnTransferGoal = goal[1];
+      propose("Description and outcomes", "MnTC goal area (turns the section on)", goal, (d) => {
+        d.course.mnTransferGoal = goal;
         d.optionalSections.mnTransferGoal = true;
       });
     }

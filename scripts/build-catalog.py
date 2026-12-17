@@ -30,7 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTENT = os.path.join(ROOT, "content")
 INDEX_FILE = os.path.join(CONTENT, "catalog-index.json")
 
-ENTRY_HEADING = re.compile(r"^([A-Z]{3,4}) (\d{4}[A-Z]?) - (.+)$")
+ENTRY_HEADING = re.compile(r"^([A-Z]{3,4}) ?(\d{4}[A-Z]?) ?[-\u2013] ?(\S.*)$")
 # Credit line, for example "(3 C: 2 lect/pres, 1 lab, 0 other)". The PDF sometimes
 # drops the total or a space, adds a period, or runs the line into the next heading.
 CREDIT_PATTERN = (
