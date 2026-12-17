@@ -973,6 +973,37 @@ def confirmed_term_is_confirmed_in_the_builder(browser, base):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+@test
+def content_editor_faqs_open_search_and_deep_link(browser, base):
+    p = EditorPage(browser, base)
+    link = p.page.locator("#ce-faq-link")
+    assert link.is_visible() and link.get_attribute("href") == "content-editor-faq.html"
+    with p.page.context.expect_page() as popup:
+        link.click()
+    faq = popup.value
+    faq.wait_for_selector("body.faq-ready", timeout=15000)
+    assert faq.inner_text("h1") == "College Content Editor FAQs"
+    assert faq.locator(".faq-item").count() >= 30, "the content editor's own questions load"
+    assert faq.locator("#what-is-it .faq-question-text").inner_text() == "What is the College Content Editor?"
+    assert faq.is_visible("#faq-close"), "opened from the editor, so it offers Close"
+    faq.fill("#faq-query", "effective date")
+    faq.wait_for_timeout(900)
+    assert faq.get_attribute("#effective-date button", "aria-expanded") == "true", "a match opens"
+    assert "match" in faq.inner_text("#faq-count")
+    faq.close()
+    direct = browser.new_page()
+    direct.goto(f"{base}/content-editor-faq.html#publish-change")
+    direct.wait_for_selector("body.faq-ready", timeout=15000)
+    assert direct.get_attribute("#publish-change button", "aria-expanded") == "true", "a link opens its question"
+    assert direct.get_attribute("#faq-builder-link", "href") == "content-editor.html"
+    direct.goto(f"{base}/faq.html")
+    direct.wait_for_selector("body.faq-ready", timeout=15000)
+    assert direct.inner_text("h1") == "Syllabus Builder FAQs" and direct.locator("#effective-date").count() == 0, "the builder FAQs are unchanged"
+    direct.close()
+    assert not p.errors, p.errors
+    p.close()
+
+
 # ---------- runner ----------
 
 def main(filters):

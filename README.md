@@ -60,6 +60,7 @@ SCTCC_Syllabus/
 ├── index.html                      The builder page
 ├── calendar.html                   The course calendar workspace (opened from the builder)
 ├── faq.html                        The searchable FAQs window (opened from the builder)
+├── content-editor-faq.html         The College Content Editor's own FAQs window (same script)
 ├── content-editor.html             College Content Editor: content owners edit their section as plain text
 ├── css/
 │   ├── faq.css                     FAQs window styles
@@ -85,7 +86,7 @@ SCTCC_Syllabus/
 │   ├── start-screen.js             "How would you like to start?" and the import review
 │   ├── calendar-bridge.js          Builder side of the calendar workspace: snapshots and changes
 │   ├── calendar-workspace.js       The calendar workspace: month and list views, details, reuse
-│   ├── faq.js                      The FAQs window: reads content/faq.html, search, highlighting
+│   ├── faq.js                      The FAQs windows: reads content/faq.html or content-editor-faq.html, search, highlighting
 │   ├── faq-link.js                 Opens the FAQs in their own window from any FAQs link
 │   ├── content-text.js             Plain text <-> college content HTML (the editor's rules and checks)
 │   ├── content-editor.js           The College Content Editor page
@@ -100,6 +101,7 @@ SCTCC_Syllabus/
 │   ├── catalog-index.json          The two college catalogs the builder compares with
 │   ├── catalog-YYYY-YY.json        Course descriptions, outcomes, and credits (built from the catalog PDF)
 │   ├── faq.html                    The instructor FAQs (questions and answers)
+│   ├── content-editor-faq.html     The College Content Editor FAQs, for content owners and the reviewer
 │   └── *.html                      One file per college section (22 files; ai-policy.html is pending)
 ├── assets/
 │   ├── sctcc-logo-interim.jpg      Interim logo from the Word syllabus template (until Marketing's file)
@@ -402,6 +404,7 @@ Instructor directions live **in the builder**, not in this README: the hints bes
 - **Links to one question:** `faq.html#save-onedrive` opens that question; `faq.html#topic-calendar` opens a topic; `faq.html?q=weights` starts a search. Each answer has **Link to this question**.
 - **Editing the questions:** everything is in `content/faq.html`. Each topic is a `<section data-topic="...">` with one `<h2>`; each question is a `<div class="faq" id="...">` with one `<h3>` (the question) and the answer. Answers allow the same tags as college content and are sanitized the same way. Keep ids unique and don't change an id that other pages may link to. Update `LAST-REVIEWED` and `VERSION` in the header comment; both are shown at the bottom of the FAQs.
 - Contacts named in the FAQs: builder questions, Brian Volkmuth; college policy wording, Magen Henry. When a builder feature changes, update the matching FAQ in the same pull request.
+- **College Content Editor FAQs:** the content editor has its own FAQs, for content owners and the reviewer: `content-editor-faq.html`, opened from **FAQs** in the editor's header, **Search the College Content Editor FAQs** in its introduction, and **Reviewer FAQs** under **For the reviewer**. It works the same way (search, topics, `content-editor-faq.html#effective-date` links) and reads `content/content-editor-faq.html`, named in the manifest as `contentEditorFaqFile`. The file follows the same rules as `content/faq.html`, and the content check checks both. When the content editor changes, update its FAQ in the same pull request.
 
 ## Editing college content (for content owners)
 
