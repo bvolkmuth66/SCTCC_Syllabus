@@ -17,6 +17,9 @@ window.SCTCC_SAMPLE_DATA = {
     year: "2027",
     credits: { total: 3, lecture: 2, laboratory: 1, soe: 0 },
     modality: "hybrid",
+    onlineFormat: "",
+    releaseDay: "",
+    releaseTime: "",
     modalityNote: "The lecture component of this course is online with pre-recorded lectures.",
     location: "1-000",
     startDate: "2027-01-11",
@@ -47,7 +50,11 @@ window.SCTCC_SAMPLE_DATA = {
     email: "instructor@example.edu",
     phone: "320-000-0000",
     office: "Room 1-000 (residential) and virtual by appointment",
-    officeHours: "Mondays and Wednesdays, 11:00 a.m.–12:00 p.m.\nOther times by appointment",
+    officeHoursBlocks: [
+      { days: ["Monday", "Wednesday"], startTime: "11:00", endTime: "12:00", location: "" }
+    ],
+    officeHours: "Other times by appointment",
+    bookingUrl: "",
     preferredContactMethod: "email",
     responseTime: "You can expect a response to email questions within 24 hours Mondays–Thursdays.",
     biography: "This sample biography shows where an instructor can introduce themselves.",

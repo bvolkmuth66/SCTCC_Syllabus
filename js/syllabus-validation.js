@@ -20,7 +20,7 @@ window.SCTCC = window.SCTCC || {};
   const GROUPS = [
     [/^(course\.(prefix|number|title|term|year)|meta\.)/, "editor-course"],
     [/^instructor\./, "editor-instructor"],
-    [/^course\.(credits|modality|modalityNote|meetingPattern|location|startDate|endDate|dropDate|withdrawalDate|prerequisites|corequisites)/, "editor-schedule"],
+    [/^course\.(credits|modality|modalityNote|onlineFormat|releaseDay|releaseTime|meetingPattern|location|startDate|endDate|dropDate|withdrawalDate|prerequisites|corequisites)/, "editor-schedule"],
     [/^course\.courseLogin/, "editor-first-week"],
     [/^course\.(description|outcomes|mnTransferGoal|catalogId)/, "editor-description"],
     [/^materials\./, "editor-materials"],
@@ -68,7 +68,10 @@ window.SCTCC = window.SCTCC || {};
     "Instructor name": "instructor.name",
     "Email address": "instructor.email",
     "Office location": "instructor.office",
-    "Office hours": "instructor.officeHours",
+    "Office hours": "instructor.officeHoursBlocks",
+    "Online class format": "course.onlineFormat",
+    "Release day": "course.releaseDay",
+    "Release time": "course.releaseTime",
     "Instructor bio": "instructor.biography",
     "Educational philosophy": "instructor.philosophy",
     "Credits": "course.credits.total",
@@ -228,6 +231,9 @@ window.SCTCC = window.SCTCC || {};
       }
       const enabled = definition.required || (definition.optionalKey && data.optionalSections[definition.optionalKey]);
       if (!enabled) return;
+      /* A section shown only for some syllabi (for example, one modality) matters only when it applies. */
+      const rule = definition.showWhen;
+      if (rule && typeof rule.field === "string" && String(SCTCC.util.getPath(data, rule.field) ?? "") !== String(rule.equals ?? "")) return;
       const message = `The college section “${definition.title}” could not be loaded.`;
       if (definition.required) errors.push(finding(`${message} Reload the page; if it continues, contact the builder's maintainer.`));
       else warnings.push(finding(`${message} Turn it off or try again later.`, `optionalSections.${definition.optionalKey}`));

@@ -501,11 +501,12 @@ Do not delete these.
 | `id` | Unique name. Do not change once in use. |
 | `title` | Heading shown in the syllabus (when `showTitle` is true). |
 | `file` | File in `content/`. Lowercase letters, numbers, and hyphens, ending in `.html`. |
-| `placement` | Where it appears: `header`, `general-information`, `required-technology`, `technical-skills`, `college-policies`, `attendance`, `course-policies`, or `footer`. Sections appear in the order listed. |
+| `placement` | Where it appears: `header`, `modality`, `general-information`, `required-technology`, `technical-skills`, `college-policies`, `attendance`, `course-policies`, or `footer`. Sections appear in the order listed. |
 | `showTitle` | `true` gives the section its own heading. |
 | `required` | `true` means instructors cannot turn it off. |
 | `defaultEnabled` | For optional sections, whether it starts on. |
 | `optionalKey` | For optional sections, the instructor setting that turns it on or off. |
+| `showWhen` | Optional. Show the section only when a syllabus field has a given value, for example `{ "field": "course.modality", "equals": "hybrid" }` for the Blended/Hybrid definition. |
 | `owner` | The responsible office, shown to instructors. |
 | `instructorNote` | Guidance shown only in instructor view (never in the PDF). |
 | `overrideField` | Optional. A data field (for example `policies.classEnvironment`) whose text, if the instructor fills it in, replaces this section's college text. Use only for sample text instructors may rewrite. |
@@ -635,6 +636,7 @@ These come from the July 2026 template. The text has **not** been changed; each 
 | Template | Header says "Revised: July 2026," footer says "Template Updated February 2026." |
 | `enrollment-requirements.html` | The template gives this text twice with different wording (General Information and Attendance). The General Information wording is used once, under Attendance. Confirm which is official. |
 | `diversity-statement.html` | **Not in the July 2026 template.** Wording copied unchanged from the older table-form SCTCC template ("Statement of Diversity (REQUIRED)") at the request of the project lead (2026-11-26). Its list of protected groups is older than the current Nondiscrimination and Title IX text (it does not name gender identity, familial status, or sex including pregnancy). The Office of Community, Culture, and Institutional Climate should confirm or supply current wording. |
+| `modality-blended-hybrid.html` | **Not in the July 2026 template.** A shortened version of the Minnesota State blended/hybrid definition ("25–75% of instruction online with regularly scheduled in-person meetings"), worded by the project lead (2026-12-18): "A portion of instruction is online (asynchronously or synchronously), with regularly scheduled in-person meetings." Academic Affairs should confirm. Shown only in Blended/Hybrid syllabi. |
 | `institutional-footer.html` | Now uses Brand Standards 2025 wording (approved 2026-11-25); replaces the outdated "Minnesota State Colleges and Universities System" line and the separate equal-opportunity line. |
 
 ## Instructor guidance from the template
