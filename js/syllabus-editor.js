@@ -902,6 +902,57 @@ window.SCTCC = window.SCTCC || {};
     return SCTCC.calendar.findTerm(app.academicCalendar(), data.course.term, data.course.year);
   }
 
+  /*
+   * Date pickers for the end, drop and withdraw dates open on the month the date
+   * most likely falls in, counted from the begin date. Fall and spring courses end
+   * in the fifth month (start month + 4: August to December, January to May);
+   * summer courses end three months later (May to August). The drop date falls in
+   * the start month and the withdraw date two months after it.
+   */
+  const PICKER_MONTH_OFFSETS = {
+    "course.endDate": (term) => (term === "Summer" ? 3 : 4),
+    "course.dropDate": () => 0,
+    "course.withdrawalDate": () => 2
+  };
+
+  /* The term chosen in the form, or a guess from the begin month when none is chosen. */
+  function termForDates(course, startMonth) {
+    if (course.term) return course.term;
+    if (startMonth >= 8) return "Fall";
+    return startMonth >= 5 ? "Summer" : "Spring";
+  }
+
+  /* The first day of the month a date picker should open on, or "" when there is no begin date yet. */
+  function suggestedPickerDate(path) {
+    const offset = PICKER_MONTH_OFFSETS[path];
+    const course = app.getData().course;
+    const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(course.startDate || ""));
+    if (!offset || !match) return "";
+    const startMonth = Number(match[2]);
+    const monthIndex = Number(match[1]) * 12 + (startMonth - 1) + offset(termForDates(course, startMonth));
+    return `${Math.floor(monthIndex / 12)}-${String((monthIndex % 12) + 1).padStart(2, "0")}-01`;
+  }
+
+  /*
+   * A native date picker opens on the month of the field's value, or on today when the
+   * field is empty. Just before an empty picker opens, put the suggested month in the
+   * field; if the instructor leaves without choosing a date, the field is emptied again.
+   * Nothing is saved until the instructor picks or types a date.
+   */
+  function primeDatePicker(control) {
+    if (!control || control.type !== "date" || control.value) return;
+    const suggestion = suggestedPickerDate(control.getAttribute("data-path"));
+    if (!suggestion) return;
+    control.value = suggestion;
+    control.dataset.pickerHint = suggestion;
+  }
+
+  function clearDatePickerHint(control) {
+    if (!control || !control.dataset || !control.dataset.pickerHint) return;
+    if (control.value === control.dataset.pickerHint) control.value = "";
+    delete control.dataset.pickerHint;
+  }
+
   /* The calendar uses the course dates and meeting days; show them beside the calendar settings. */
   function refreshCalendarDates() {
     const note = root && root.querySelector("#calendar-dates-note");
@@ -2179,7 +2230,14 @@ window.SCTCC = window.SCTCC || {};
     form.addEventListener("submit", (event) => event.preventDefault());
     /* Opening the year list after midnight on January 1 shows the new years. */
     form.addEventListener("focusin", (event) => { if (event.target.id === "f-course-year") refreshYearChoices(); });
+    /* Open the end, drop and withdraw date pickers on a month near the begin date. */
+    form.addEventListener("pointerdown", (event) => primeDatePicker(event.target));
+    form.addEventListener("keydown", (event) => {
+      if (event.altKey && event.key === "ArrowDown") primeDatePicker(event.target);
+    });
+    form.addEventListener("focusout", (event) => clearDatePickerHint(event.target));
     form.addEventListener("input", (event) => {
+      if (event.target.dataset && event.target.dataset.pickerHint) delete event.target.dataset.pickerHint;
       if (event.target.type === "file" || event.target.id === "saved-list") return;
       handleInput(event);
     });
