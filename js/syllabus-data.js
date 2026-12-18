@@ -38,6 +38,7 @@ window.SCTCC = window.SCTCC || {};
       noClass: false, isFinals: false, manual: false, pending: false
     },
     "policies.additionalSections": { title: "", text: "" },
+    "instructor.officeHoursBlocks": { days: [], startTime: "", endTime: "", location: "" },
     "calendar.excludedDates": { date: "", label: "" },
     "vendors": {
       name: "", purpose: "", accessibilityUrl: "", noAccessibilityStatement: false, vpatUrl: "", privacyUrl: "",
@@ -48,6 +49,7 @@ window.SCTCC = window.SCTCC || {};
   /* Lists of plain text values. */
   const STRING_LISTS = new Set([
     "course.meetingPattern.days",
+    "instructor.officeHoursBlocks[].days",
     "course.prerequisites.items",
     "course.outcomes",
     "materials.required",
@@ -83,7 +85,10 @@ window.SCTCC = window.SCTCC || {};
         term: "",
         year: "",
         credits: { total: 0, lecture: 0, laboratory: 0, soe: 0 },
-        modality: "",            /* "residential" | "hybrid" | "online" */
+        modality: "",            /* "residential" | "hybrid" (Blended/Hybrid) | "online" */
+        onlineFormat: "",        /* exclusively online only: "asynchronous" | "synchronous" */
+        releaseDay: "",          /* exclusively online only: weekday new material is released, e.g. "Monday" */
+        releaseTime: "",         /* exclusively online only: "HH:MM" */
         modalityNote: "",
         location: "",
         startDate: "",           /* ISO yyyy-mm-dd */
@@ -105,7 +110,9 @@ window.SCTCC = window.SCTCC || {};
         email: "",
         phone: "",
         office: "",
-        officeHours: "",
+        officeHoursBlocks: [],   /* { days: ["Monday"], startTime: "HH:MM", endTime: "HH:MM", location } */
+        officeHours: "",         /* additional office hours information, e.g. "Other times by appointment" */
+        bookingUrl: "",          /* "Book time with me" (Outlook Bookings) or other scheduling link */
         preferredContactMethod: "",
         responseTime: "",
         biography: "",
@@ -293,6 +300,14 @@ window.SCTCC = window.SCTCC || {};
       data.course.meetingPattern.days = data.calendar.meetingDays.slice();
       data.course.meetingPattern.meetingsPerWeek = data.course.meetingPattern.days.length;
     }
+
+    /* Keep only known choices for the online format and weekday names. */
+    const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    if (!["", "asynchronous", "synchronous"].includes(data.course.onlineFormat)) data.course.onlineFormat = "";
+    if (data.course.releaseDay && !WEEKDAY_NAMES.includes(data.course.releaseDay)) data.course.releaseDay = "";
+    data.instructor.officeHoursBlocks.forEach((block) => {
+      block.days = block.days.filter((day) => WEEKDAY_NAMES.includes(day));
+    });
 
     /* Files saved before the college-scale choice existed keep their own scale. */
     const rawGrading = isPlainObject(payload.grading) ? payload.grading : null;

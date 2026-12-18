@@ -20,9 +20,16 @@ window.SCTCC = window.SCTCC || {};
   const MODALITIES = [
     ["", "Choose a modality"],
     ["residential", "Residential (face-to-face)"],
-    ["hybrid", "Hybrid"],
+    ["hybrid", "Blended/Hybrid"],
     ["online", "Exclusively online"]
   ];
+  const ONLINE_FORMATS = [
+    ["", "Choose one"],
+    ["asynchronous", "Asynchronous (no scheduled class meetings)"],
+    ["synchronous", "Synchronous (live online class meetings)"]
+  ];
+  const RELEASE_DAYS = [["", "Choose a day"], ...["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => [day, day])];
+  const MINUTES = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 
   let app = null;
   let root = null;
@@ -117,6 +124,74 @@ window.SCTCC = window.SCTCC || {};
           el("input", { type: "checkbox", id, value, "data-group": path, "data-kind": "checkbox-group" }),
           el("label", { for: id }, value));
       })));
+  }
+
+  /*
+   * A simple time chooser: hour, minutes, and a.m./p.m. lists, stored as "HH:MM" (24-hour)
+   * at `path`. Easier to use than the browser's time box, which differs from browser to browser.
+   */
+  function timePicker(path, legend, hint, afterPath) {
+    const id = fieldId(path);
+    const part = (name, label, choices) => {
+      const partId = name === "hour" ? id : `${id}-${name}`;
+      return el("div", { class: "time-part" },
+        el("label", { for: partId }, label),
+        el("select", { id: partId, "data-kind": "time-part", "data-time-path": path, "data-part": name },
+          choices.map(([value, text]) => el("option", { value }, text))));
+    };
+    const hours = [["", "--"]];
+    for (let hour = 1; hour <= 12; hour += 1) hours.push([String(hour), String(hour)]);
+    return el("fieldset", { class: "field-group time-picker", "data-time-picker": path, "data-after": afterPath || null, "aria-describedby": hint ? `${id}-hint` : null },
+      el("legend", null, legend),
+      hintFor(id, hint),
+      el("div", { class: "time-parts" },
+        part("hour", "Hour", hours),
+        part("minute", "Minutes", [["", "--"], ...MINUTES.map((minute) => [minute, minute])]),
+        part("period", "a.m./p.m.", [["", "--"], ["am", "a.m."], ["pm", "p.m."]])));
+  }
+
+  /* Show a stored "HH:MM" value in a time picker. */
+  function showTime(picker, value) {
+    const hour = picker.querySelector("[data-part='hour']");
+    const minute = picker.querySelector("[data-part='minute']");
+    const period = picker.querySelector("[data-part='period']");
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
+    if (!match) {
+      hour.value = "";
+      minute.value = "";
+      period.value = "";
+      return;
+    }
+    const hours24 = Number(match[1]);
+    /* A time that is not on a 5-minute mark (from an older file) gets its own choice. */
+    if (!Array.from(minute.options).some((option) => option.value === match[2])) {
+      minute.appendChild(el("option", { value: match[2] }, match[2]));
+    }
+    hour.value = String(hours24 % 12 || 12);
+    minute.value = match[2];
+    period.value = hours24 >= 12 ? "pm" : "am";
+  }
+
+  /*
+   * Read a time picker. Choosing an hour fills in :00 and a likely a.m./p.m. (7–11 a.m.,
+   * 12–6 p.m.; an end time is put after its start time) so one choice is often enough;
+   * both can still be changed. Returns "HH:MM", or "" while the hour is blank.
+   */
+  function readTime(picker) {
+    const hour = picker.querySelector("[data-part='hour']");
+    const minute = picker.querySelector("[data-part='minute']");
+    const period = picker.querySelector("[data-part='period']");
+    if (!hour.value) return "";
+    const hours12 = Number(hour.value);
+    if (!minute.value) minute.value = "00";
+    if (!period.value) {
+      period.value = hours12 >= 7 && hours12 <= 11 ? "am" : "pm";
+      const after = picker.getAttribute("data-after");
+      const start = after ? String(util.getPath(app.getData(), after) || "") : "";
+      if (start && period.value === "am" && `${String(hours12 % 12).padStart(2, "0")}:${minute.value}` <= start) period.value = "pm";
+    }
+    const hours24 = (hours12 % 12) + (period.value === "pm" ? 12 : 0);
+    return `${String(hours24).padStart(2, "0")}:${minute.value}`;
   }
 
   function fieldset(legend, children, extraClass) {
@@ -298,7 +373,19 @@ window.SCTCC = window.SCTCC || {};
       field("email", "instructor.email", "Email", { autocomplete: "email" }),
       field("tel", "instructor.phone", "Telephone", { autocomplete: "tel", optionalLabel: true }),
       field("text", "instructor.office", "Office location", { hint: "Room number, or residential/virtual" }),
-      field("textarea", "instructor.officeHours", "Office hours", { hint: "One line per day or time block" }),
+      fieldset("Office hours", [
+        note("Check the days and choose the times for each block of office hours. Add another block for different times on other days."),
+        el("div", { id: "office-hours-rows" }),
+        actionButton("add-office-hours", "Add office hours", "btn-primary", { id: "add-office-hours" }),
+        field("textarea", "instructor.officeHours", "Other office hours information", {
+          optionalLabel: true,
+          hint: "For example: Other times by appointment. Office hours are not held during breaks."
+        }),
+        field("url", "instructor.bookingUrl", "“Book time with me” link", {
+          optionalLabel: true,
+          hint: "Paste your Outlook “Book time with me” page address (or another scheduling link) so students can book a meeting with you. It starts with https://"
+        })
+      ], "office-hours-group"),
       field("text", "instructor.preferredContactMethod", "Best way to contact me", { hint: "Completes the sentence “The best way to contact me is by …” For example: email" }),
       field("textarea", "instructor.responseTime", "Response time", { hint: "For example: You can expect a response to email questions within 24 hours Mondays–Thursdays." }),
       fieldset("Photo", [
@@ -331,14 +418,24 @@ window.SCTCC = window.SCTCC || {};
         field("number", "course.credits.laboratory", "Laboratory", { narrow: true }),
         field("number", "course.credits.soe", "SOE", { narrow: true }))),
       field("select", "course.modality", "Modality", { choices: MODALITIES }),
-      checkboxGroup("course.meetingPattern.days", "Meeting days", DAYS, "The course calendar uses these days. Not needed for exclusively online courses."),
-      el("div", { class: "field-row" },
-        field("time", "course.meetingPattern.startTime", "Start time", { narrow: true }),
-        field("time", "course.meetingPattern.endTime", "End time", { narrow: true })),
-      field("text", "course.location", "Room number", { hint: "For example: 1-405", narrow: true }),
+      el("p", { id: "modality-definition", class: "editor-note", "aria-live": "polite" }),
+      el("div", { id: "online-format-fields", hidden: true },
+        field("select", "course.onlineFormat", "Online class format", { choices: ONLINE_FORMATS }),
+        el("div", { id: "release-fields" },
+          note("When does new course material become available each week?"),
+          field("select", "course.releaseDay", "New material released on", { choices: RELEASE_DAYS, narrow: true }),
+          timePicker("course.releaseTime", "Release time"))),
+      el("div", { id: "meeting-fields" },
+        checkboxGroup("course.meetingPattern.days", "Meeting days", DAYS, "Check each day the class meets. The course calendar uses these days."),
+        el("div", { class: "field-row" },
+          timePicker("course.meetingPattern.startTime", "Class start time"),
+          timePicker("course.meetingPattern.endTime", "Class end time", null, "course.meetingPattern.startTime")),
+        el("p", { id: "meeting-summary", class: "editor-note", "aria-live": "polite" })),
+      el("div", { id: "room-field" },
+        field("text", "course.location", "Room number", { hint: "For example: 1-405", narrow: true })),
       field("textarea", "course.modalityNote", "Additional modality information", {
         optionalLabel: true,
-        hint: "For example (hybrid): The lecture component of this course is online with pre-recorded lectures."
+        hint: "For example (blended/hybrid): The lecture component of this course is online with pre-recorded lectures."
       }),
       note("Use the college’s official dates. The course must not begin before the official semester start date and must include final exam week."),
       el("div", { id: "college-dates", class: "college-dates" }),
@@ -493,6 +590,32 @@ window.SCTCC = window.SCTCC || {};
           actionButton("move-extra", "Move up", null, { "data-index": String(index), "data-direction": "-1", "aria-label": `Move up: ${name}`, disabled: index === 0 }),
           actionButton("move-extra", "Move down", null, { "data-index": String(index), "data-direction": "1", "aria-label": `Move down: ${name}`, disabled: index === sections.length - 1 }),
           actionButton("remove-extra", "Remove", "btn-danger", { "data-index": String(index), "aria-label": `Remove ${name}` }))));
+    });
+    populate(container);
+  }
+
+  /* ---------- Office hours ---------- */
+
+  function buildOfficeHoursRows() {
+    const container = root.querySelector("#office-hours-rows");
+    container.textContent = "";
+    const blocks = app.getData().instructor.officeHoursBlocks;
+    if (!blocks.length) {
+      container.appendChild(note("No office hours added yet."));
+      return;
+    }
+    blocks.forEach((block, index) => {
+      const base = `instructor.officeHoursBlocks.${index}`;
+      const name = `office hours ${index + 1}`;
+      container.appendChild(el("fieldset", { class: "field-group office-hours-row" },
+        el("legend", null, `Office hours ${index + 1}`),
+        checkboxGroup(`${base}.days`, "Days", DAYS),
+        el("div", { class: "field-row" },
+          timePicker(`${base}.startTime`, "From"),
+          timePicker(`${base}.endTime`, "To", null, `${base}.startTime`)),
+        field("text", `${base}.location`, "Where", { optionalLabel: true, hint: "For example: Room 1-405, Zoom, or Teams. Leave blank if it is your office." }),
+        el("div", { class: "button-row" },
+          actionButton("remove-office-hours", "Remove", "btn-danger", { "data-index": String(index), "aria-label": `Remove ${name}` }))));
     });
     populate(container);
   }
@@ -701,6 +824,55 @@ window.SCTCC = window.SCTCC || {};
             actionButton("calendar-remove", "Remove row", "btn-danger", { "data-index": String(index) })))));
     });
     populate(container);
+  }
+
+  /* ---------- Modality ---------- */
+
+  const MODALITY_HINTS = {
+    residential: "Residential: all class meetings are in person.",
+    hybrid: "Blended/Hybrid: the syllabus tells students that a portion of instruction is online (asynchronously or synchronously) with regularly scheduled in-person meetings.",
+    online: "Exclusively online: no face-to-face meetings. Choose whether the class is asynchronous or meets live online."
+  };
+
+  /* Show only the fields that apply to the chosen modality, and summarize the meeting pattern. */
+  function refreshModalityFields() {
+    if (!root) return;
+    const course = app.getData().course;
+    const online = course.modality === "online";
+    const synchronous = online && course.onlineFormat === "synchronous";
+    root.querySelector("#modality-definition").textContent = MODALITY_HINTS[course.modality] || "";
+    root.querySelector("#online-format-fields").hidden = !online;
+    root.querySelector("#release-fields").hidden = !online || !course.onlineFormat;
+    root.querySelector("#meeting-fields").hidden = online && !synchronous;
+    root.querySelector("#room-field").hidden = online;
+    const legend = root.querySelector("[data-group='course.meetingPattern.days']").closest("fieldset").querySelector("legend");
+    legend.textContent = synchronous ? "Live online meeting days" : "Meeting days";
+
+    const summary = root.querySelector("#meeting-summary");
+    const days = (course.meetingPattern.days || []).slice().sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+    const start = util.formatTime(course.meetingPattern.startTime);
+    const end = util.formatTime(course.meetingPattern.endTime);
+    summary.textContent = days.length
+      ? `Meets ${util.joinWords(days.map((day) => `${day}s`))}${start && end ? `, ${start} to ${end}` : ""}${start && end ? "" : "."} The course calendar uses these days.`
+      : "";
+    if (start && end && course.meetingPattern.endTime <= course.meetingPattern.startTime) {
+      summary.textContent = "The class end time is not after the start time. Check a.m. and p.m.";
+    }
+  }
+
+  /*
+   * Asynchronous online courses use one calendar row per week; courses with class meetings
+   * use one row per meeting. Changed only while the calendar is empty, so rows are never lost.
+   */
+  function matchCalendarLayout(data) {
+    if (data.calendar.entries.length) return;
+    const weekly = data.course.modality === "online" && data.course.onlineFormat === "asynchronous";
+    const mode = weekly ? "weekly" : "meetings";
+    if (data.calendar.mode === mode) return;
+    data.calendar.mode = mode;
+    populate(root.querySelector("#editor-calendar"));
+    refreshCalendarSettings();
+    announce(weekly ? "The course calendar will show one row per week." : "The course calendar will show one row per class meeting.");
   }
 
   function refreshCalendarSettings() {
@@ -1184,7 +1356,12 @@ window.SCTCC = window.SCTCC || {};
       const values = util.getPath(data, box.getAttribute("data-group"));
       box.checked = Array.isArray(values) && values.includes(box.value);
     });
+    area.querySelectorAll("[data-time-picker]").forEach((picker) => {
+      showTime(picker, util.getPath(data, picker.getAttribute("data-time-picker")));
+    });
     if (!scope) {
+      buildOfficeHoursRows();
+      refreshModalityFields();
       buildVendorRows();
       buildExtraRows();
       buildGrading();
@@ -1219,6 +1396,7 @@ window.SCTCC = window.SCTCC || {};
 
   /* Open the editor at the field for a data path (used by "Go to field"). */
   const FOCUS_FALLBACK = {
+    "instructor.officeHoursBlocks": "add-office-hours",
     "grading.categories": "add-category",
     "grading.scale": "add-grade"
   };
@@ -1277,6 +1455,14 @@ window.SCTCC = window.SCTCC || {};
     const control = event.target;
     const data = app.getData();
 
+    if (control.getAttribute("data-kind") === "time-part") {
+      const path = control.getAttribute("data-time-path");
+      util.setPath(data, path, readTime(control.closest("[data-time-picker]")));
+      if (path.startsWith("course.meetingPattern.")) refreshModalityFields();
+      app.dataChanged();
+      return;
+    }
+
     if (control.getAttribute("data-kind") === "checkbox-group") {
       const path = control.getAttribute("data-group");
       const chosen = Array.from(root.querySelectorAll(`[data-group='${path}']`))
@@ -1287,6 +1473,7 @@ window.SCTCC = window.SCTCC || {};
         data.course.meetingPattern.meetingsPerWeek = chosen.length;
         refreshCalendarDates();
         refreshCalendarSettings();
+        refreshModalityFields();
       }
       if (path.startsWith("calendar.")) refreshCalendarSettings();
       app.dataChanged();
@@ -1343,6 +1530,10 @@ window.SCTCC = window.SCTCC || {};
       }
       buildScaleRows();
       announce(value === "college" ? "Using the college grading scale." : "You can now edit your own grading scale.");
+    }
+    if (path === "course.modality" || path === "course.onlineFormat") {
+      matchCalendarLayout(data);
+      refreshModalityFields();
     }
     if (path.startsWith("grading.")) refreshGrading();
     if (/^course\.(term|year|startDate|endDate)$/.test(path)) refreshCollegeDates();
@@ -1503,6 +1694,27 @@ window.SCTCC = window.SCTCC || {};
         if (!okToDiscard("Start over")) return;
         SCTCC.startScreen.show();
         break;
+
+      case "add-office-hours": {
+        data.instructor.officeHoursBlocks.push({ days: [], startTime: "", endTime: "", location: "" });
+        buildOfficeHoursRows();
+        app.dataChanged();
+        const index = data.instructor.officeHoursBlocks.length - 1;
+        const first = root.querySelector(`[data-group="instructor.officeHoursBlocks.${index}.days"]`);
+        if (first) first.focus();
+        announce(`Added office hours ${index + 1}.`);
+        break;
+      }
+
+      case "remove-office-hours": {
+        const index = Number(button.getAttribute("data-index"));
+        data.instructor.officeHoursBlocks.splice(index, 1);
+        buildOfficeHoursRows();
+        app.dataChanged();
+        root.querySelector("#add-office-hours").focus();
+        announce("Office hours removed.");
+        break;
+      }
 
       case "add-extra": {
         data.policies.additionalSections.push({ title: "", text: "" });

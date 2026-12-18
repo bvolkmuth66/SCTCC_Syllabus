@@ -757,6 +757,50 @@ button.missing-link:focus-visible {
   gap: 0.15rem 0.75rem;
 }
 
+/* Hour / minutes / a.m.-p.m. time chooser */
+.time-picker {
+  flex: 1 1 15rem;
+}
+
+.time-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.time-part label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.time-part select {
+  min-height: 2.5rem;
+  min-width: 4.5rem;
+  padding: 0.3rem 0.4rem;
+  font: inherit;
+  color: var(--sctcc-text);
+  background: #ffffff;
+  border: 1px solid var(--sctcc-border-strong);
+  border-radius: 0.25rem;
+}
+
+.time-part select:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 1px;
+  border-color: var(--focus-color);
+}
+
+.office-hours-row {
+  background: var(--sctcc-muted);
+}
+
+.office-hours-list {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+}
+
 .vendor-row {
   background: var(--sctcc-muted);
 }
