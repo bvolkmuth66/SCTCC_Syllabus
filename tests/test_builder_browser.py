@@ -1087,6 +1087,46 @@ def exclusively_online_asks_for_format_and_release_time(browser, base):
     p.close()
 
 
+@test
+def date_pickers_open_near_the_begin_date(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-course")
+    p.page.select_option("#f-course-term", "Fall")
+    p.open_group("editor-schedule")
+    p.page.fill("#f-course-startDate", "2026-08-24")
+    expected = {"endDate": "2026-12-01", "dropDate": "2026-08-01", "withdrawalDate": "2026-10-01"}
+    for key, month in expected.items():
+        selector = f"#f-course-{key}"
+        p.page.dispatch_event(selector, "pointerdown")
+        assert p.page.input_value(selector) == month, (key, p.page.input_value(selector))
+        p.page.focus(selector)
+        p.page.focus("#f-course-startDate")  # leave without choosing: the field empties again
+        assert p.page.input_value(selector) == "", key
+    # Summer ends three months after the start month.
+    p.page.select_option("#f-course-term", "Summer")
+    p.page.fill("#f-course-startDate", "2027-05-24")
+    p.page.dispatch_event("#f-course-endDate", "pointerdown")
+    assert p.page.input_value("#f-course-endDate") == "2027-08-01"
+    # A date the instructor picks is kept.
+    p.page.fill("#f-course-endDate", "2027-08-13")
+    p.page.focus("#f-course-startDate")
+    assert p.page.input_value("#f-course-endDate") == "2027-08-13"
+    # A field that already has a date is left alone.
+    p.page.dispatch_event("#f-course-endDate", "pointerdown")
+    assert p.page.input_value("#f-course-endDate") == "2027-08-13"
+    p.close()
+
+
+@test
+def links_are_bold_with_a_heavy_underline(browser, base):
+    p = Page(browser, base, "?example")
+    style = p.page.eval_on_selector("#main a[href^='http'], #main a[href^='mailto']",
+                                    "a => { const s = getComputedStyle(a); return [s.fontWeight, parseFloat(s.textDecorationThickness)]; }")
+    assert style[0] == "700" and style[1] >= 2, style
+    p.close()
+
+
 # ---------- runner ----------
 
 def main(filters):

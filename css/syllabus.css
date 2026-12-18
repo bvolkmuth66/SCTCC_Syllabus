@@ -116,14 +116,23 @@ h4 {
 
 /* ---------- Links and focus ---------- */
 
+/*
+ * Links: a heavier underline and, in the syllabus itself, bold text, so links
+ * stand out from the body text (Arial's regular weight is thin on screen).
+ */
 a {
   color: var(--sctcc-primary);
   text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: max(2px, 0.1em);
+  text-underline-offset: 0.18em;
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: max(3px, 0.18em);
+}
+
+#main a {
+  font-weight: 700;
 }
 
 :focus-visible {
