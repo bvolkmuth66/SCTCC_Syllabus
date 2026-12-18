@@ -217,3 +217,9 @@ mark { background: var(--mark); color: inherit; padding: 0 0.05em; outline: 1px 
   .faq-chevron { display: none; }
   body { background: #ffffff; }
 }
+
+/* Brand stripe under the header: the logo's green and orange (matches the builder). */
+.faq-header {
+  border-bottom: 6px solid #789b4a;
+  border-image: linear-gradient(90deg, #004d43 0 60%, #789b4a 60% 85%, #c16c29 85% 100%) 1;
+}

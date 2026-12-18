@@ -41,6 +41,9 @@ window.SCTCC = window.SCTCC || {};
     const dialog = startDialog();
     dialog.textContent = "";
     dialog.append(
+      el("div", { class: "start-brand" },
+        el("img", { src: "assets/sctcc-logo-web.svg", alt: "St. Cloud Technical & Community College", width: "217", height: "45" }),
+        el("p", null, "Syllabus Builder")),
       el("h2", { id: "start-title", tabindex: "-1" }, "How would you like to start?"),
       el("p", { id: "start-intro" },
         "Your syllabus stays on your computer. Files you open or import are read here in your browser and are never uploaded."),

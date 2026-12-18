@@ -106,6 +106,7 @@ SCTCC_Syllabus/
 ├── assets/
 │   ├── sctcc-logo-interim.jpg      Interim logo from the Word syllabus template (until Marketing's file)
 │   ├── sctcc-logo-placeholder.svg  The earlier placeholder (kept for reference)
+│   ├── sctcc-logo-web.svg          The college's web header logo, for the builder's own screens
 │   └── favicon.svg                 Generic browser-tab icon (not the college logo)
 ├── vendor/
 │   └── pdfjs/                      Mozilla PDF.js 6.2.108 (Apache-2.0), used only for PDF import
@@ -583,9 +584,13 @@ Source: *SCTCC Brand Standards 2025* (Marketing & Communications). Printed hex v
 |---|---|---|---|
 | `--sctcc-primary` | PMS 3305 `#004d43` | 9.8 : 1 | Headings, links, table rules |
 | `--sctcc-green` | PMS 576 `#789b4a` | 3.2 : 1 | Decorative rules only, never text |
-| `--sctcc-orange` | PMS 153 `#c16c29` | 3.9 : 1 | Decorative rules only, never text |
+| `--sctcc-orange` | PMS 153 `#c16c29` | 3.9 : 1 | Decorative rules, and the background of the **Save as PDF** button with black text (5.4 : 1); never text |
 | `--sctcc-text` | Black `#000000` | 21 : 1 | Body text |
 | `--sctcc-border` | Warm Grey 1 `#d8d1ca` | — | Table and content borders |
+
+**Builder screens.** The builder itself (not the syllabus) carries the college look: a white band at the top with the college's web logo and "Syllabus Builder", a brand stripe in PMS 3305, 576, and 153, the green toolbar with an orange **Save as PDF** button, green-edged editor groups (orange while open), and the same stripe on the start screen, dialogs, FAQs, College Content Editor, and calendar workspace. None of this prints. Hover tints `--sctcc-green-tint` (`#eef3e6`) and `--sctcc-orange-tint` (`#fbeee3`) are light tints of PMS 576 and 153, not separate brand colors.
+
+**Builder logo.** `assets/sctcc-logo-web.svg` is the horizontal logo from the header of sctcc.edu (`sctcc.edu/sites/default/files/wrapper/2023-04/sctcc-header-logo.svg`), copied unaltered on 2026-12-18. It appears only on the builder's screens. The syllabus and PDF keep the logo described below, because the brand guide prefers the version with "A member of Minnesota State" there. When Marketing supplies files, replace this one too.
 
 Note for Marketing: the brand guide's printed hex values do not match its listed RGB values for PMS 576, PMS 153, and PMS 144.
 
