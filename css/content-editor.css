@@ -189,3 +189,9 @@ button.ce-quiet-small { border-color: var(--border-strong); color: var(--text); 
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 .ce-history { margin: 0; padding-left: 1.25rem; }
+
+/* Brand stripe under the header: the logo's green and orange (matches the builder). */
+.ce-header {
+  border-bottom: 6px solid #789b4a;
+  border-image: linear-gradient(90deg, #004d43 0 60%, #789b4a 60% 85%, #c16c29 85% 100%) 1;
+}
