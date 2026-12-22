@@ -1340,6 +1340,176 @@ def links_are_bold_with_a_heavy_underline(browser, base):
     p.close()
 
 
+@test
+def missing_items_have_go_to_field_and_are_listed_once(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.page.click("#run-check")
+    p.page.wait_for_timeout(300)
+    items = p.page.eval_on_selector_all("#check-results li", """rows => rows
+        .filter((row) => row.textContent.includes('Missing: '))
+        .map((row) => [row.textContent.replace('Go to field', '').trim(), Boolean(row.querySelector('button[data-go-path]'))])""")
+    names = [name for name, _ in items]
+    assert len(names) > 20 and len(names) == len(set(names)), names
+    assert not [name for name, button in items if not button], items
+    assert not [name for name in names if "[" in name or "needed" in name], names
+    assert sum("Course prefix" in name or "Course number" in name for name in names) == 1, names
+    assert sum("Course title" in name for name in names) == 1, names
+    p.page.click("#check-results li:has-text('Missing: Course title') button")
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate("document.activeElement.id") == "f-course-title"
+    p.page.fill("#f-course-prefix", "CPTR")
+    p.page.wait_for_timeout(600)
+    p.page.click("#run-check")
+    p.page.wait_for_timeout(300)
+    assert "Missing: Course number." in p.text("#check-results") and "Course prefix" not in p.text("#check-results")
+    p.close()
+
+
+@test
+def web_addresses_in_lists_and_calendar_are_links(browser, base):
+    p = Page(browser, base, "?example")
+    p.page.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    p.page.fill("#f-materials-required", "Textbook: https://openstax.org/details/books/example (free)\nNotebook <b>any</b>")
+    for name in ("topic", "preparation", "due", "notes"):
+        p.page.fill(f"#f-calendar-entries-0-{name}", f"See https://example.org/{name}.")
+    p.page.wait_for_timeout(600)
+    link = p.page.locator("#course-information li a[href='https://openstax.org/details/books/example']")
+    assert link.count() == 1
+    assert p.page.locator("#course-information li", has_text="Notebook <b>any</b>").count() == 1, "typed text stays text"
+    row = p.page.locator(".calendar-table tbody tr").first
+    links = row.locator("a").evaluate_all("list => list.map((a) => a.getAttribute('href'))")
+    assert links == [f"https://example.org/{name}" for name in ("topic", "preparation", "due", "notes")], links
+    assert "See https://example.org/due." in row.inner_text()
+    p.close()
+
+
+FAKE_FILES = """() => {
+    /* Stands in for the computer's Open and Save dialogs, which a test cannot click. */
+    window.testFiles = {};
+    window.testSaves = [];
+    const handle = (name) => ({
+        name,
+        getFile: async () => new File([window.testFiles[name]], name),
+        createWritable: async () => ({ write: async (text) => { window.testFiles[name] = text; }, close: async () => {} })
+    });
+    window.showOpenFilePicker = async () => [handle('old.json')];
+    window.showSaveFilePicker = async (options) => { window.testSaves.push(options.suggestedName); return handle(options.suggestedName); };
+}"""
+
+
+def open_last_term(browser, base):
+    """A builder with last term's syllabus (old.json, Fall 2020) opened from a stand-in file."""
+    p = Page(browser, base)
+    p.page.evaluate(FAKE_FILES)
+    p.page.evaluate("""() => {
+        const data = JSON.parse(JSON.stringify(window.SCTCC_SAMPLE_DATA));
+        Object.assign(data.course, { prefix: 'CPTR', number: '1118', term: 'Fall', year: '2020',
+            startDate: '2020-08-24', endDate: '2020-12-18', dropDate: '2020-08-28', withdrawalDate: '2020-11-20' });
+        data.calendar.entries = [
+            { week: 1, meeting: 1, date: '2020-08-24', topic: 'Welcome' },
+            { week: 1, meeting: 2, date: '2020-08-26', topic: 'Networks' }];
+        window.testFiles['old.json'] = JSON.stringify(data);
+    }""")
+    p.page.click("[data-start='open']")
+    p.page.wait_for_function("document.querySelector('#file-status').textContent.includes('old.json')")
+    p.before = p.page.evaluate("window.testFiles['old.json']")
+    return p
+
+
+@test
+def starting_next_term_leaves_last_terms_file_alone(browser, base):
+    p = open_last_term(browser, base)
+    assert "Start next term from this syllabus" in p.text("#data-messages")
+    asked = []
+    p.page.on("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))
+    p.page.click("[data-action='next-term']")
+    p.page.wait_for_timeout(400)
+    assert len(asked) == 1 and "old.json stays as you last saved it" in asked[0], asked
+    for field in ("term", "year", "startDate", "endDate", "dropDate", "withdrawalDate"):
+        assert p.page.input_value(f"#f-course-{field}") == "", field
+    assert p.page.input_value("#f-course-number") == "1118"
+    assert p.page.input_value("#f-calendar-entries-1-topic") == "Networks"
+    assert "not saved" in p.text("#file-status")
+    p.open_group("editor-course")
+    p.page.select_option("#f-course-term", "Spring")
+    p.page.select_option("#f-course-year", index=2)
+    year = p.page.input_value("#f-course-year")
+    p.page.click("[data-action='save']")
+    p.page.wait_for_timeout(300)
+    name = f"CPTR-1118-Spring-{year}-Syllabus.json"
+    assert p.page.evaluate("window.testSaves") == [name]
+    assert p.page.evaluate("window.testFiles['old.json']") == p.before, "last term's file is unchanged"
+    p.page.fill("#f-course-title", "New title")
+    p.page.click("[data-action='save']")
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate("window.testSaves") == [name], "after that, Save updates the new file without asking"
+    assert "New title" in p.page.evaluate("(name) => window.testFiles[name]", name)
+    p.close()
+
+
+@test
+def start_next_term_can_be_cancelled_and_needs_a_syllabus(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.page.click("[data-action='next-term']")
+    assert "Open last term’s syllabus first" in p.text("#data-messages")
+    p.close()
+    p = open_last_term(browser, base)
+    p.page.on("dialog", lambda dialog: dialog.dismiss())
+    p.page.click("[data-action='next-term']")
+    p.page.wait_for_timeout(300)
+    assert p.page.input_value("#f-course-startDate") == "2020-08-24"
+    assert "old.json" in p.text("#file-status")
+    p.close()
+
+
+@test
+def save_asks_for_a_new_file_when_the_term_changes(browser, base):
+    p = open_last_term(browser, base)
+    p.open_group("editor-course")
+    p.page.fill("#f-course-title", "Same term edit")
+    p.page.click("[data-action='save']")
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate("window.testSaves") == [] and "Same term edit" in p.page.evaluate("window.testFiles['old.json']")
+    before = p.page.evaluate("window.testFiles['old.json']")
+    p.page.select_option("#f-course-term", "Spring")
+    p.page.click("[data-action='save']")
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate("window.testSaves") == ["CPTR-1118-Spring-2020-Syllabus.json"]
+    assert p.page.evaluate("window.testFiles['old.json']") == before, "last term's file is unchanged"
+    assert "old.json was not changed" in p.text("#data-messages")
+    p.close()
+
+
+@test
+def shift_dates_works_after_starting_next_term(browser, base):
+    p = open_last_term(browser, base)
+    p.page.on("dialog", lambda dialog: dialog.accept())
+    p.page.click("[data-action='next-term']")
+    p.open_group("editor-schedule")
+    p.page.fill("#f-course-startDate", "2021-08-23")
+    p.open_group("editor-calendar")
+    with p.page.expect_popup() as popup:
+        p.page.click("#calendar-shift-dates")
+    workspace = popup.value
+    workspace.wait_for_selector("#shift-dialog[open]")
+    assert workspace.input_value("#shift-old") == "2020-08-24"
+    assert workspace.input_value("#shift-new") == "2021-08-23"
+    workspace.close()
+    p.close()
+
+
+@test
+def a_link_whose_words_are_its_address_is_not_called_plain_text(browser, base):
+    p = EditorPage(browser, base)
+    check = lambda text: p.page.evaluate("(text) => SCTCC.contentText.check(text, {}).map((item) => item.message)", text)
+    assert not [m for m in check("Visit [www.sctcc.edu/accessibility](https://www.sctcc.edu/accessibility).") if "plain text" in m]
+    assert [m for m in check("Visit www.sctcc.edu/accessibility.") if "plain text" in m]
+    assert [m for m in check("[Office](https://www.sctcc.edu/a) or https://www.sctcc.edu/b") if "sctcc.edu/b is shown as plain text" in m]
+    p.close()
+
+
 # ---------- runner ----------
 
 def main(filters):

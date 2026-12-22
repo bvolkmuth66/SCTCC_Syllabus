@@ -74,6 +74,7 @@
     }
   }
 
+  /* Adds a line of instructor text to an element, with its web addresses as links. Returns the element. */
   function appendLinkedText(parent, line) {
     let last = 0;
     line.replace(URL_IN_TEXT, (url, _match, offset) => {
@@ -83,6 +84,7 @@
       return url;
     });
     if (last < line.length) parent.appendChild(document.createTextNode(line.slice(last)));
+    return parent;
   }
 
   const BULLET_LINE = /^\s*(?:[•●▪◦‣\-*–]\s+)(.+)$/;
@@ -144,7 +146,7 @@
   function listOf(items, ordered, missingLabel) {
     const values = (items || []).map((item) => String(item || "").trim()).filter(Boolean);
     if (!values.length) return missingLabel ? el("p", null, missing(missingLabel)) : null;
-    return el(ordered ? "ol" : "ul", null, values.map((value) => el("li", null, value)));
+    return el(ordered ? "ol" : "ul", null, values.map((value) => appendLinkedText(el("li"), value)));
   }
 
   function isWebUrl(value) {
@@ -655,7 +657,7 @@
 
   function categoryHeader(category) {
     return el("th", { scope: "row" }, category.name || missing("Category"),
-      category.notes ? el("span", { class: "row-note" }, category.notes) : null);
+      category.notes ? appendLinkedText(el("span", { class: "row-note" }), category.notes) : null);
   }
 
   /* Instructor-only list of grading problems, shown under the tables in the preview. */
@@ -792,8 +794,8 @@
   }
 
   function topicCell(entry) {
-    if (!entry.noClass) return entry.topic || "";
-    return [el("strong", null, "No Class"), entry.topic ? ` – ${entry.topic}` : ""];
+    if (!entry.noClass) return appendLinkedText(el("td"), entry.topic || "");
+    return appendLinkedText(el("td", null, el("strong", null, "No Class")), entry.topic ? ` – ${entry.topic}` : "");
   }
 
   function renderCalendar() {
@@ -822,10 +824,10 @@
         ];
       return el("tr", { class: entry.noClass ? "no-class" : null },
         cells,
-        el("td", null, topicCell(entry)),
-        el("td", null, entry.preparation || ""),
-        el("td", null, entry.due || ""),
-        el("td", null, entry.notes || ""));
+        topicCell(entry),
+        appendLinkedText(el("td"), entry.preparation || ""),
+        appendLinkedText(el("td"), entry.due || ""),
+        appendLinkedText(el("td"), entry.notes || ""));
     });
 
     const table = tableWrap("Course calendar table", el("table", { class: `data-table calendar-table${weekly ? " calendar-weekly" : ""}` },
@@ -1198,6 +1200,8 @@
     hasUnsavedChanges,
     contentVersion,
     contentHistory,
+    isBlank: () => isBlank(state.data),
+    fileName: () => state.fileName,
     suggestedFileName,
     pdfTitle,
     runChecks,

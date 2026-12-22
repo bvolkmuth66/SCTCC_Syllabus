@@ -1020,7 +1020,8 @@ button.missing-link:focus-visible {
 /* Long words and web addresses wrap instead of running past the column or under the photo. */
 #main p,
 #main li,
-#main dd {
+#main dd,
+#main td a {
   overflow-wrap: anywhere;
 }
 

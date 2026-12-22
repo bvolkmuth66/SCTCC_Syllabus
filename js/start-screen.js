@@ -51,7 +51,7 @@ window.SCTCC = window.SCTCC || {};
         option("import", "Import a previous syllabus (Word or PDF)",
           "Using the builder for the first time? Choose last term’s syllabus. A Word (.docx) file works best; a PDF works too. You will see everything found and choose what to keep. College policies and this term’s dates come from the college.", true),
         option("open", "Open a syllabus saved from this builder",
-          "After your first term: open your saved .json file. Everything comes back exactly as you saved it."),
+          "After your first term: open your saved .json file. Everything comes back exactly as you saved it. For a new term, then choose Start next term from this syllabus."),
         option("blank", "Start from scratch",
           "A blank syllabus, with hints in every section.")),
       el("p", { class: "start-example" },
