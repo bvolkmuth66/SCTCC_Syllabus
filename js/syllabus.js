@@ -193,6 +193,17 @@
     return definition.defaultEnabled !== false;
   }
 
+  /*
+   * A manifest section with "showWhen": { "field": "course.modality", "equals": "hybrid" }
+   * appears only when that syllabus field has that value (for example, a definition
+   * that applies to one course modality).
+   */
+  function conditionMet(definition) {
+    const rule = definition.showWhen;
+    if (!rule || typeof rule.field !== "string") return true;
+    return String(util.getPath(state.data, rule.field) ?? "") === String(rule.equals ?? "");
+  }
+
   function resolveField(field, format) {
     const value = util.getPath(state.data, field);
     if (value === null || value === undefined || String(value).trim() === "") return "";
@@ -290,7 +301,7 @@
 
   function placementBlocks(placement) {
     return state.content.sections
-      .filter((entry) => entry.definition.placement === placement && isSectionEnabled(entry.definition))
+      .filter((entry) => entry.definition.placement === placement && isSectionEnabled(entry.definition) && conditionMet(entry.definition))
       .flatMap((entry) => {
         const addition = INSTRUCTOR_ADDITIONS[entry.definition.instructorAddition];
         if (addition) return [addition(entry)];
@@ -376,7 +387,8 @@
       el("dt", null, "Email"), el("dd", null, email),
       instructor.phone.trim() ? [el("dt", null, "Telephone"), el("dd", null, instructor.phone.trim())] : null,
       el("dt", null, "Office"), el("dd", null, valueOr(instructor.office, "Office location")),
-      el("dt", null, "Office hours"), el("dd", null, textBlocks(instructor.officeHours, "Office hours")));
+      el("dt", null, "Office hours"), el("dd", null, officeHoursBlocks(instructor)),
+      bookingLink(instructor));
 
     children.push(el("address", { class: "instructor-contact" }, nameLine, details));
 
@@ -398,6 +410,43 @@
     return majorSection("instructor-information", "Instructor Information", children);
   }
 
+  const WEEK_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+  /* ["Wednesday", "Monday"] → "Mondays and Wednesdays" */
+  function pluralDays(days) {
+    return util.joinWords((days || []).slice()
+      .sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b))
+      .map((day) => `${day}s`));
+  }
+
+  /* Office hours: the day-and-time blocks as a list, then the instructor's other information. */
+  function officeHoursBlocks(instructor) {
+    const blocks = (instructor.officeHoursBlocks || []).filter((block) => block.days.length || block.startTime || block.endTime);
+    const items = blocks.map((block) => {
+      const start = util.formatTime(block.startTime);
+      const end = util.formatTime(block.endTime);
+      const where = String(block.location || "").trim();
+      return el("li", null,
+        block.days.length ? pluralDays(block.days) : missing("Office hours days", "instructor.officeHoursBlocks"),
+        ", ", start || missing("Office hours start time", "instructor.officeHoursBlocks"),
+        " – ", end || missing("Office hours end time", "instructor.officeHoursBlocks"),
+        where ? ` (${where})` : "");
+    });
+    const other = textBlocks(instructor.officeHours);
+    if (!items.length && !other.length) return [missing("Office hours", "instructor.officeHoursBlocks")];
+    return [items.length ? el("ul", { class: "office-hours-list" }, items) : null, other];
+  }
+
+  /* The instructor's "Book time with me" scheduling page, when one is given. */
+  function bookingLink(instructor) {
+    const url = String(instructor.bookingUrl || "").trim();
+    if (!url) return null;
+    if (!/^https:\/\/\S+$/i.test(url)) {
+      return [el("dt", null, "Book a meeting"), el("dd", null, missing("Booking link starting with https://", "instructor.bookingUrl"))];
+    }
+    return [el("dt", null, "Book a meeting"), el("dd", null, el("a", { href: url }, "Book time with me"))];
+  }
+
   /* ---------- Course Information ---------- */
 
   function creditsLine() {
@@ -407,23 +456,44 @@
     return `${total} ${total === 1 ? "credit" : "credits"}: Lecture – ${credits.lecture || 0}, Laboratory – ${credits.laboratory || 0}, SOE – ${credits.soe || 0}`;
   }
 
+  /* "Mondays and Wednesdays from 9:00 a.m. to 10:50 a.m." with markers for anything missing. */
+  function meetingTimes(pattern) {
+    const start = util.formatTime(pattern.startTime);
+    const end = util.formatTime(pattern.endTime);
+    return [
+      (pattern.days || []).length ? pluralDays(pattern.days) : missing("Meeting days"),
+      " from ", start || missing("Start time"),
+      " to ", end || missing("End time")
+    ];
+  }
+
   function meetingSentence() {
     const course = state.data.course;
     const pattern = course.meetingPattern || {};
     if (course.modality === "online") {
-      return ["This is an exclusively online course with no face-to-face meetings."];
+      const sentence = ["This is an exclusively online course with no face-to-face meetings."];
+      if (course.onlineFormat === "synchronous") {
+        /* Times end in "a.m." or "p.m.", which already ends the sentence. */
+        sentence.push(" Class meets live online ", ...meetingTimes(pattern), util.formatTime(pattern.endTime) ? "" : ".");
+      } else if (course.onlineFormat === "asynchronous") {
+        sentence.push(" The course is asynchronous: there are no scheduled class meetings, and you complete the work on your own schedule by the posted due dates.");
+      } else {
+        sentence.push(" ", missing("Online class format"));
+      }
+      if (course.onlineFormat) {
+        const time = util.formatTime(course.releaseTime);
+        sentence.push(" New course material is released each ",
+          course.releaseDay || missing("Release day"),
+          " at ", time || missing("Release time"), time ? "" : ".");
+      }
+      return sentence;
     }
     if (course.modality !== "residential" && course.modality !== "hybrid") {
       return [missing("Course modality")];
     }
-    const days = (pattern.days || []).map((day) => `${day}s`);
-    const start = util.formatTime(pattern.startTime);
-    const end = util.formatTime(pattern.endTime);
     return [
-      `This is a ${course.modality} course which meets `,
-      days.length ? util.joinWords(days) : missing("Meeting days"),
-      " from ", start || missing("Start time"),
-      " to ", end || missing("End time"),
+      `This is a ${course.modality === "hybrid" ? "blended/hybrid" : course.modality} course which meets `,
+      ...meetingTimes(pattern),
       " in room ", valueOr(course.location, "Room number"), "."
     ];
   }
@@ -440,6 +510,7 @@
       el("p", null, el("strong", null, valueOr(courseIdentifier(), "Course prefix & number"), ": ", valueOr(course.title, "Title"))),
       el("p", null, creditsLine()),
       el("p", null, meetingSentence()),
+      placementBlocks("modality"),
       textBlocks(course.modalityNote),
       el("p", null,
         "Begin date: ", el("strong", null, dateOrMissing(course.startDate, "Begin date")),
@@ -892,7 +963,7 @@
           el("td", null, entry.meta.owner || entry.definition.owner || ""),
           el("td", null, entry.meta["last-reviewed"] || ""),
           el("td", null, entry.fragment
-            ? (isSectionEnabled(entry.definition) ? "Shown" : "Off")
+            ? (!isSectionEnabled(entry.definition) ? "Off" : conditionMet(entry.definition) ? "Shown" : "Not used by this syllabus")
             : entry.pending ? "Pending: college text not written yet" : el("strong", null, "Error"))))))));
     }
   }

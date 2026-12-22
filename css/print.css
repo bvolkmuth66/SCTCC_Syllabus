@@ -154,7 +154,10 @@ li {
 /* Links stay clickable in the PDF. */
 a {
   color: #004d43;
+  font-weight: 700;
   text-decoration: underline;
+  text-decoration-thickness: 1pt;
+  text-underline-offset: 1.5pt;
 }
 
 /* Optional: print full addresses after links (config.printLinkUrls). */

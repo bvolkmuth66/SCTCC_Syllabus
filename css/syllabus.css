@@ -30,6 +30,10 @@
   --sctcc-border: #d8d1ca;      /* Warm Grey 1 */
   --sctcc-border-strong: #8e8279; /* Warm Grey 8 — 3.6:1, for UI borders */
   --focus-color: #005fcc;
+  --sctcc-green-tint: #eef3e6;  /* PMS 576 tint, for hover backgrounds */
+  --sctcc-orange-tint: #fbeee3; /* PMS 153 tint */
+  /* Brand stripe under the builder header: the logo's green and orange. */
+  --brand-stripe: linear-gradient(90deg, var(--sctcc-primary) 0 60%, var(--sctcc-green) 60% 85%, var(--sctcc-orange) 85% 100%);
 
   --notice-info-bg: #eef5f4;
   --notice-warning-bg: #fff6e8;
@@ -116,14 +120,23 @@ h4 {
 
 /* ---------- Links and focus ---------- */
 
+/*
+ * Links: a heavier underline and, in the syllabus itself, bold text, so links
+ * stand out from the body text (Arial's regular weight is thin on screen).
+ */
 a {
   color: var(--sctcc-primary);
   text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: max(2px, 0.1em);
+  text-underline-offset: 0.18em;
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: max(3px, 0.18em);
+}
+
+#main a {
+  font-weight: 700;
 }
 
 :focus-visible {
@@ -172,6 +185,65 @@ body[data-mode="instructor"] .student-only {
   display: none !important;
 }
 
+/* ---------- Builder branding ---------- */
+
+/*
+ * White band with the college's web logo, like the top of sctcc.edu. It scrolls
+ * away; only the green toolbar below it stays at the top of the window.
+ */
+.brand-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.75rem 1.25rem 1rem;
+  background: #ffffff;
+}
+
+.brand-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: var(--brand-stripe);
+}
+
+.brand-logo {
+  display: block;
+  width: auto;
+  height: 3rem;
+  max-width: 100%;
+}
+
+.brand-title {
+  margin: 0;
+  padding-left: 1.25rem;
+  border-left: 3px solid var(--sctcc-orange);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--sctcc-primary);
+  max-width: none;
+}
+
+.badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  background: var(--sctcc-orange-tint);
+  border: 1px solid var(--sctcc-orange);
+  color: #000000;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
 /* ---------- Builder toolbar ---------- */
 
 .builder-toolbar {
@@ -184,22 +256,8 @@ body[data-mode="instructor"] .student-only {
   gap: 0.5rem 1.25rem;
   padding: 0.6rem 1.25rem;
   background: var(--sctcc-primary);
+  border-bottom: 4px solid var(--sctcc-green);
   color: #ffffff;
-}
-
-.toolbar-title {
-  margin: 0;
-  font-weight: 700;
-}
-
-.badge {
-  display: inline-block;
-  margin-left: 0.5rem;
-  padding: 0 0.5rem;
-  border: 1px solid #ffffff;
-  border-radius: 0.25rem;
-  font-size: 0.8rem;
-  font-weight: 400;
 }
 
 .toolbar-actions {
@@ -232,16 +290,26 @@ body[data-mode="instructor"] .student-only {
 .builder-toolbar button:hover,
 .toolbar-link:hover {
   background: rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 -4px 0 var(--sctcc-green);
 }
 
-.builder-toolbar button.button-primary {
+/* "Student preview" while it is on. */
+.builder-toolbar button[aria-pressed="true"] {
   background: #ffffff;
   color: var(--sctcc-primary);
   font-weight: 700;
 }
 
+/* Save as PDF: brand orange with black text (5.4:1). */
+.builder-toolbar button.button-primary {
+  background: var(--sctcc-orange);
+  color: #000000;
+  font-weight: 700;
+}
+
 .builder-toolbar button.button-primary:hover {
-  background: var(--sctcc-muted);
+  background: #d4864a; /* lighter PMS 153; black text 7.3:1 */
+  box-shadow: none;
 }
 
 .builder-toolbar :focus-visible {
@@ -581,8 +649,8 @@ button.missing-link:focus-visible {
 
   body[data-mode="instructor"] .editor {
     position: sticky;
-    top: 3.6rem;
-    max-height: calc(100vh - 3.6rem);
+    top: 3.85rem; /* height of the sticky green toolbar */
+    max-height: calc(100vh - 3.85rem);
     overflow-y: auto;
     border-left: 2px solid var(--sctcc-border-strong);
     border-top: 0;
@@ -607,6 +675,16 @@ button.missing-link:focus-visible {
   border-bottom: 0;
 }
 
+/* Short orange underline, as on sctcc.edu headings. */
+.editor > h2::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: 0.35rem;
+  background: var(--sctcc-orange);
+}
+
 .editor-intro,
 .editor-note {
   font-size: 0.9rem;
@@ -616,8 +694,18 @@ button.missing-link:focus-visible {
 .editor-group {
   margin: 0.6rem 0;
   border: 1px solid var(--sctcc-border-strong);
+  border-left: 6px solid var(--sctcc-green);
   border-radius: 0.35rem;
   background: var(--sctcc-background);
+}
+
+/* The open group gets the orange edge (the arrow also shows it is open). */
+.editor-group[open] {
+  border-left-color: var(--sctcc-orange);
+}
+
+.editor-group > summary:hover {
+  background: var(--sctcc-green-tint);
 }
 
 .editor-group > summary {
@@ -757,6 +845,50 @@ button.missing-link:focus-visible {
   gap: 0.15rem 0.75rem;
 }
 
+/* Hour / minutes / a.m.-p.m. time chooser */
+.time-picker {
+  flex: 1 1 15rem;
+}
+
+.time-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.time-part label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.time-part select {
+  min-height: 2.5rem;
+  min-width: 4.5rem;
+  padding: 0.3rem 0.4rem;
+  font: inherit;
+  color: var(--sctcc-text);
+  background: #ffffff;
+  border: 1px solid var(--sctcc-border-strong);
+  border-radius: 0.25rem;
+}
+
+.time-part select:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 1px;
+  border-color: var(--focus-color);
+}
+
+.office-hours-row {
+  background: var(--sctcc-muted);
+}
+
+.office-hours-list {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+}
+
 .vendor-row {
   background: var(--sctcc-muted);
 }
@@ -781,7 +913,7 @@ button.missing-link:focus-visible {
 }
 
 .btn:hover {
-  background: var(--notice-info-bg);
+  background: var(--sctcc-green-tint);
 }
 
 .btn-primary {
@@ -989,6 +1121,15 @@ button.missing-link:focus-visible {
   background: var(--sctcc-background);
 }
 
+/* Brand stripe across the top of every builder dialog. */
+.print-dialog {
+  border-top: 0;
+  background-image: var(--brand-stripe);
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  padding-top: calc(1.25rem + 6px);
+}
+
 .print-dialog::backdrop {
   background: rgba(0, 0, 0, 0.55);
 }
@@ -1034,6 +1175,30 @@ button.missing-link:focus-visible {
   width: min(40rem, calc(100vw - 2rem));
 }
 
+.start-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.start-brand img {
+  display: block;
+  height: 2.5rem;
+  width: auto;
+  max-width: 100%;
+}
+
+.start-brand p {
+  margin: 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--sctcc-orange);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--sctcc-primary);
+}
+
 .start-options {
   display: grid;
   gap: 0.75rem;
@@ -1055,7 +1220,7 @@ button.missing-link:focus-visible {
 }
 
 .start-option:hover {
-  background: var(--notice-info-bg);
+  background: var(--sctcc-green-tint);
 }
 
 .start-option.is-primary {
@@ -1315,6 +1480,11 @@ button.missing-link:focus-visible {
 
   .builder-toolbar {
     position: static;
+  }
+
+  .brand-title {
+    padding-left: 0;
+    border-left: 0;
   }
 
   html {

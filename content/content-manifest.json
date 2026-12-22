@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.1",
   "institution": "St. Cloud Technical & Community College",
-  "contentVersion": "2026.12.10-2",
-  "lastUpdated": "2026-12-10",
+  "contentVersion": "2026.12.18",
+  "lastUpdated": "2026-12-18",
   "sourceDocument": "SCTCC Syllabus Template Sample, revised July 2026",
   "academicCalendarFile": "academic-calendar.json",
   "gradingScaleFile": "grading-scale.json",
@@ -12,6 +12,7 @@
   "contentEditorFaqFile": "content-editor-faq.html",
   "placements": {
     "header": "Below the course title: mission statement and change notice",
+    "modality": "Course Information > General Information, after the class meeting sentence (shown only for the matching modality)",
     "general-information": "Course Information > General Information, after the instructor's dates",
     "first-week": "Course Information > First Week Course Attendance Requirements",
     "required-technology": "Course Information > Materials > Required Technology",
@@ -51,6 +52,23 @@
       "required": true,
       "defaultEnabled": true,
       "owner": "Academic Affairs (to be confirmed)"
+    },
+    {
+      "id": "modality-blended-hybrid",
+      "title": "Blended/Hybrid Definition",
+      "file": "modality-blended-hybrid.html",
+      "version": "2026.12.18",
+      "placement": "modality",
+      "showTitle": false,
+      "required": true,
+      "defaultEnabled": true,
+      "showWhen": {
+        "field": "course.modality",
+        "equals": "hybrid"
+      },
+      "owner": "Academic Affairs (to be confirmed)",
+      "instructorNote": "Shown only when the course modality is Blended/Hybrid.",
+      "effectiveDate": "2026-12-18"
     },
     {
       "id": "academic-calendar-links",
@@ -292,6 +310,16 @@
     }
   ],
   "history": [
+    {
+      "contentVersion": "2026.12.18",
+      "published": "2026-12-18",
+      "file": "modality-blended-hybrid.html",
+      "title": "Blended/Hybrid Definition",
+      "version": "2026.12.18",
+      "effectiveDate": "2026-12-18",
+      "editedBy": "Brian Volkmuth, Developer",
+      "summary": "New: the definition of a blended/hybrid course, shown in syllabi for blended/hybrid courses."
+    },
     {
       "contentVersion": "2026.12.10-2",
       "published": "2026-12-10",

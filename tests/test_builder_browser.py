@@ -86,6 +86,11 @@ class Page:
 def sample_loads_without_errors(browser, base):
     p = Page(browser, base, "?example")
     assert "Syllabus" in p.text("#syllabus-title")
+    p.open_group("editor-schedule")
+    assert p.page.input_value("#f-course-meetingPattern-endTime") == "10"
+    assert p.page.input_value("#f-course-meetingPattern-endTime-minute") == "50"
+    assert p.page.input_value("#f-course-meetingPattern-endTime-period") == "am"
+    assert "Mondays and Wednesdays, 11:00 a.m. – 12:00 p.m." in p.text("#instructor-information")
     p.close()
 
 
@@ -1158,6 +1163,124 @@ def content_editor_faqs_open_search_and_deep_link(browser, base):
     assert direct.inner_text("h1") == "Syllabus Builder FAQs" and direct.locator("#effective-date").count() == 0, "the builder FAQs are unchanged"
     direct.close()
     assert not p.errors, p.errors
+    p.close()
+
+
+@test
+def office_hours_blocks_and_booking_link(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-instructor")
+    p.page.click("#add-office-hours")
+    p.page.check("#f-instructor-officeHoursBlocks-0-days-tuesday")
+    p.page.check("#f-instructor-officeHoursBlocks-0-days-thursday")
+    p.page.select_option("#f-instructor-officeHoursBlocks-0-startTime", "1")
+    assert p.page.input_value("#f-instructor-officeHoursBlocks-0-startTime-period") == "pm", "1 o'clock guesses p.m."
+    p.page.select_option("#f-instructor-officeHoursBlocks-0-endTime", "2")
+    p.page.select_option("#f-instructor-officeHoursBlocks-0-endTime-minute", "30")
+    p.page.fill("#f-instructor-officeHoursBlocks-0-location", "Zoom")
+    p.page.fill("#f-instructor-officeHours", "Other times by appointment")
+    p.page.fill("#f-instructor-bookingUrl", "https://outlook.office.com/bookwithme/user/example")
+    p.page.wait_for_timeout(400)
+    hours = p.text("#instructor-information .office-hours-list")
+    assert hours.strip() == "Tuesdays and Thursdays, 1:00 p.m. – 2:30 p.m. (Zoom)", hours
+    assert "Other times by appointment" in p.text("#instructor-information")
+    link = p.page.locator("#instructor-information a", has_text="Book time with me")
+    assert link.get_attribute("href") == "https://outlook.office.com/bookwithme/user/example"
+    p.close()
+
+
+@test
+def blended_hybrid_definition_follows_the_modality(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-schedule")
+    p.page.select_option("#f-course-modality", "hybrid")
+    p.page.check("#f-course-meetingPattern-days-monday")
+    p.page.check("#f-course-meetingPattern-days-wednesday")
+    p.page.select_option("#f-course-meetingPattern-startTime", "9")
+    p.page.select_option("#f-course-meetingPattern-endTime", "10")
+    p.page.select_option("#f-course-meetingPattern-endTime-minute", "50")
+    p.page.fill("#f-course-location", "1-405")
+    p.page.wait_for_timeout(400)
+    info = p.text("#course-information")
+    assert "This is a blended/hybrid course which meets Mondays and Wednesdays from 9:00 a.m. to 10:50 a.m. in room 1-405." in info, info
+    assert "A portion of instruction is online (asynchronously or synchronously), with regularly scheduled in-person meetings." in info
+    assert "Meets Mondays and Wednesdays, 9:00 a.m. to 10:50 a.m. The course" in p.text("#meeting-summary")
+    p.page.select_option("#f-course-modality", "residential")
+    p.page.wait_for_timeout(400)
+    assert "A portion of instruction is online" not in p.text("#course-information")
+    p.close()
+
+
+@test
+def exclusively_online_asks_for_format_and_release_time(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-schedule")
+    assert not p.page.is_visible("#f-course-onlineFormat")
+    p.page.select_option("#f-course-modality", "online")
+    assert p.page.is_visible("#f-course-onlineFormat")
+    assert not p.page.is_visible("#f-course-location"), "online courses have no room"
+    p.page.select_option("#f-course-onlineFormat", "asynchronous")
+    assert not p.page.is_visible("#f-course-meetingPattern-days-monday"), "asynchronous courses have no meeting days"
+    assert p.page.input_value("#f-calendar-mode") == "weekly", "an empty calendar switches to one row per week"
+    p.page.select_option("#f-course-releaseDay", "Monday")
+    p.page.select_option("#f-course-releaseTime", "8")
+    p.page.wait_for_timeout(400)
+    info = p.text("#course-information")
+    assert "there are no scheduled class meetings" in info, info
+    assert "New course material is released each Monday at 8:00 a.m." in info, info
+    p.page.select_option("#f-course-onlineFormat", "synchronous")
+    assert p.page.is_visible("#f-course-meetingPattern-days-monday")
+    assert p.page.input_value("#f-calendar-mode") == "meetings"
+    p.page.check("#f-course-meetingPattern-days-tuesday")
+    p.page.select_option("#f-course-meetingPattern-startTime", "6")
+    p.page.select_option("#f-course-meetingPattern-endTime", "7")
+    p.page.select_option("#f-course-meetingPattern-endTime-minute", "15")
+    p.page.wait_for_timeout(400)
+    info = p.text("#course-information")
+    assert "Class meets live online Tuesdays from 6:00 p.m. to 7:15 p.m." in info, info
+    p.close()
+
+
+@test
+def date_pickers_open_near_the_begin_date(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-course")
+    p.page.select_option("#f-course-term", "Fall")
+    p.open_group("editor-schedule")
+    p.page.fill("#f-course-startDate", "2026-08-24")
+    expected = {"endDate": "2026-12-01", "dropDate": "2026-08-01", "withdrawalDate": "2026-10-01"}
+    for key, month in expected.items():
+        selector = f"#f-course-{key}"
+        p.page.dispatch_event(selector, "pointerdown")
+        assert p.page.input_value(selector) == month, (key, p.page.input_value(selector))
+        p.page.focus(selector)
+        p.page.focus("#f-course-startDate")  # leave without choosing: the field empties again
+        assert p.page.input_value(selector) == "", key
+    # Summer ends three months after the start month.
+    p.page.select_option("#f-course-term", "Summer")
+    p.page.fill("#f-course-startDate", "2027-05-24")
+    p.page.dispatch_event("#f-course-endDate", "pointerdown")
+    assert p.page.input_value("#f-course-endDate") == "2027-08-01"
+    # A date the instructor picks is kept.
+    p.page.fill("#f-course-endDate", "2027-08-13")
+    p.page.focus("#f-course-startDate")
+    assert p.page.input_value("#f-course-endDate") == "2027-08-13"
+    # A field that already has a date is left alone.
+    p.page.dispatch_event("#f-course-endDate", "pointerdown")
+    assert p.page.input_value("#f-course-endDate") == "2027-08-13"
+    p.close()
+
+
+@test
+def links_are_bold_with_a_heavy_underline(browser, base):
+    p = Page(browser, base, "?example")
+    style = p.page.eval_on_selector("#main a[href^='http'], #main a[href^='mailto']",
+                                    "a => { const s = getComputedStyle(a); return [s.fontWeight, parseFloat(s.textDecorationThickness)]; }")
+    assert style[0] == "700" and style[1] >= 2, style
     p.close()
 
 
