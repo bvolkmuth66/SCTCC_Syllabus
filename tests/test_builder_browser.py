@@ -336,7 +336,7 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
 
     p.page.fill("#ce-name", "Pat Example")
     p.page.fill("#ce-title", "Academic Affairs")
-    p.page.fill("#ce-effective", "2027-01-04")
+    p.page.fill("#ce-effective", "2099-01-04")
     submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
     assert "(content/academic-calendar.json)" in submission
     assert "- Fall 2026: marked Confirmed" in submission
@@ -352,7 +352,7 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
     with reviewer.page.expect_download() as info:
         reviewer.page.click("#ce-download-file")
     download = info.value
-    assert download.suggested_filename == "academic-calendar-effective-2027-01-04.json", "a future change is a scheduled version"
+    assert download.suggested_filename == "academic-calendar-effective-2099-01-04.json", "a future change is a scheduled version"
     data = json.loads(open(download.path(), encoding="utf-8").read())
     fall = next(term for term in data["terms"] if term["term"] == "Fall" and term["year"] == "2026")
     assert fall["lastDayToDrop"] == "2026-09-04" and fall["lastDayToWithdraw"] == "2026-11-06"
@@ -360,13 +360,13 @@ def dates_editor_checks_sends_and_reviewer_downloads(browser, base):
     assert {"date": "2026-10-02", "label": "Faculty Development Day - No Classes"} in fall["noClassDates"]
     assert [d["date"] for d in fall["noClassDates"]] == sorted(d["date"] for d in fall["noClassDates"]), "no-class dates are sorted"
     assert data["lastEditedBy"].startswith("Pat Example, Academic Affairs")
-    assert data["version"] == "2027.01.04" and data["effectiveDate"] == "2027-01-04", "the dates file records its version"
+    assert data["version"] == "2099.01.04" and data["effectiveDate"] == "2099-01-04", "the dates file records its version"
     with reviewer.page.expect_download() as info:
         reviewer.page.click("#ce-download-manifest")
     manifest = json.loads(open(info.value.path(), encoding="utf-8").read())
     assert manifest["dataVersions"]["academic-calendar.json"] == {
         "version": "2026.11.25",
-        "scheduled": [{"file": "academic-calendar-effective-2027-01-04.json", "version": "2027.01.04", "effectiveDate": "2027-01-04"}]
+        "scheduled": [{"file": "academic-calendar-effective-2099-01-04.json", "version": "2099.01.04", "effectiveDate": "2099-01-04"}]
     }, manifest["dataVersions"]
     assert manifest["history"][0]["title"] == "Important dates (academic calendar)"
     assert data["owner"].startswith("Academic Affairs")
@@ -533,9 +533,9 @@ def wording_change_survives_email_and_publishes_with_version(browser, base):
         p.page.click("#ce-send")
         assert "effective date" in p.text("#ce-send-result"), "the effective date is required"
         assert p.page.evaluate("document.activeElement.id") == "ce-effective"
-        p.page.fill("#ce-effective", "2027-01-04")
+        p.page.fill("#ce-effective", "2099-01-04")
         submission = p.page.evaluate("window.SCTCC.contentEditor.submissionText()")
-        assert "Effective date: 2027-01-04" in submission and "Based on version: 2026.07" in submission
+        assert "Effective date: 2099-01-04" in submission and "Based on version: 2026.07" in submission
         p.close()
 
         # A plain-text email wraps long lines at 76 characters; the reviewer still gets the paragraphs.
@@ -550,15 +550,15 @@ def wording_change_survives_email_and_publishes_with_version(browser, base):
         r.page.wait_for_timeout(500)
         result = r.text("#ce-reviewer-result")
         assert r.page.is_visible("#ce-download-manifest"), result
-        assert "Effective January 4, 2027" in result and "email changed this text" not in result, result
+        assert "Effective January 4, 2099" in result and "email changed this text" not in result, result
         assert r.page.eval_on_selector_all("#ce-preview p", "ps => ps.length") == 2, "wrapped lines are joined again"
-        assert r.page.input_value("#ce-effective") == "2027-01-04" and r.page.input_value("#ce-name") == "Pat Example"
-        assert "syllabi keep the current wording until January 4, 2027" in result, result
+        assert r.page.input_value("#ce-effective") == "2099-01-04" and r.page.input_value("#ce-name") == "Pat Example"
+        assert "syllabi keep the current wording until January 4, 2099" in result, result
         with r.page.expect_download() as info:
             r.page.click("#ce-download-file")
-        assert info.value.suggested_filename == "academic-integrity-effective-2027-01-04.html", info.value.suggested_filename
+        assert info.value.suggested_filename == "academic-integrity-effective-2099-01-04.html", info.value.suggested_filename
         section_file = open(info.value.path(), encoding="utf-8").read()
-        assert "VERSION: 2027.01.04" in section_file and "EFFECTIVE: 2027-01-04" in section_file, section_file[:600]
+        assert "VERSION: 2099.01.04" in section_file and "EFFECTIVE: 2099-01-04" in section_file, section_file[:600]
         assert "Complaint and grievance policy and procedure</a>" in section_file
         with r.page.expect_download() as info:
             r.page.click("#ce-download-manifest")
@@ -569,58 +569,61 @@ def wording_change_survives_email_and_publishes_with_version(browser, base):
         # The section keeps its current version; the change waits as a scheduled version.
         entry = next(section for section in manifest["sections"] if section["id"] == "academic-integrity")
         assert entry["version"] == "2026.07" and "effectiveDate" not in entry, entry
-        assert entry["scheduled"] == [{"file": "academic-integrity-effective-2027-01-04.html", "version": "2027.01.04", "effectiveDate": "2027-01-04"}], entry
+        assert entry["scheduled"] == [{"file": "academic-integrity-effective-2099-01-04.html", "version": "2099.01.04", "effectiveDate": "2099-01-04"}], entry
         latest = manifest["history"][0]
         assert latest["file"] == "academic-integrity.html" and latest["contentVersion"] == manifest["contentVersion"], latest
-        assert latest["scheduledFile"] == "academic-integrity-effective-2027-01-04.html", latest
+        assert latest["scheduledFile"] == "academic-integrity-effective-2099-01-04.html", latest
         assert latest["editedBy"] == "Pat Example, Campus Life" and latest["summary"] == "Descriptive link words.", latest
 
+        # The newest change before this one, whatever the college has published by now.
+        previous = max(manifest["history"][1:], key=lambda item: max(item["published"], item["effectiveDate"]))
+
         # Uploading the section without the manifest fails the content check; both together pass.
-        open(os.path.join(folder, "content", "academic-integrity-effective-2027-01-04.html"), "w", encoding="utf-8").write(section_file)
+        open(os.path.join(folder, "content", "academic-integrity-effective-2099-01-04.html"), "w", encoding="utf-8").write(section_file)
         code, output = content_check(folder)
         assert code == 1 and "Upload the content-manifest.json" in output, output
         open(os.path.join(folder, "content", "content-manifest.json"), "w", encoding="utf-8").write(json.dumps(manifest, indent=2) + "\n")
         code, output = content_check(folder)
         assert code == 0, output
 
-        # Before January 4, 2027 the builder keeps the current wording and lists the coming change.
-        before = Page(browser, site, "?contentDate=2027-01-03")
+        # Before January 4, 2099 the builder keeps the current wording and lists the coming change.
+        before = Page(browser, site, "?contentDate=2099-01-03")
         before.page.click("[data-start='sample']")
         before.page.wait_for_timeout(800)
         assert before.page.get_by_role("link", name="Complaint and grievance policy and procedure").count() == 0
         status = before.page.text_content("#builder-status-body")
-        assert "Coming changes" in status and "College Academic Integrity Policy, version 2027.01.04, effective January 4, 2027" in status, status
-        assert "as of January 3, 2027" in status, status
-        assert "Latest change: Academic Calendar and eServices" in status, status
+        assert "Coming changes" in status and "College Academic Integrity Policy, version 2099.01.04, effective January 4, 2099" in status, status
+        assert "as of January 3, 2099" in status, status
+        assert f"Latest change: {previous['title']}, version {previous['version']}" in status, status
         before_version = before.page.evaluate("""async () => {
             const content = await SCTCC.contentLoader.loadContent(SCTCC.config);
             return content.contentVersion;
         }""")
-        assert before_version == "2026.12.10-2", before_version
+        assert before_version == previous["contentVersion"], before_version
         before.close()
 
-        # From January 4, 2027 the builder shows the new wording, and a syllabus saved before says what changed.
-        b = Page(browser, site, "?contentDate=2027-01-04")
+        # From January 4, 2099 the builder shows the new wording, and a syllabus saved before says what changed.
+        b = Page(browser, site, "?contentDate=2099-01-04")
         b.page.click("[data-start='sample']")
         b.page.wait_for_timeout(800)
         assert b.page.get_by_role("link", name="Complaint and grievance policy and procedure").count() == 1
-        warning = b.page.evaluate("""async () => {
+        warning = b.page.evaluate("""async (savedVersion) => {
             const content = await SCTCC.contentLoader.loadContent(SCTCC.config);
-            const old = SCTCC.createExportEnvelope(SCTCC.createEmptySyllabusData(), '2026.12.10-2');
+            const old = SCTCC.createExportEnvelope(SCTCC.createEmptySyllabusData(), savedVersion);
             return content.contentVersion + ' | ' + SCTCC.validateSyllabusData(old, { currentContentVersion: content.contentVersion, contentHistory: content.history }).warnings.join(' ');
-        }""")
+        }""", previous["contentVersion"])
         status = b.page.text_content("#builder-status-body")
-        assert "Latest change: College Academic Integrity Policy, version 2027.01.04, effective January 4, 2027" in status, status
+        assert "Latest change: College Academic Integrity Policy, version 2099.01.04, effective January 4, 2099" in status, status
         assert "Coming changes" not in status, status
         assert warning.startswith(manifest["contentVersion"] + " | "), warning
-        assert "Changed: College Academic Integrity Policy (effective January 4, 2027)" in warning, warning
+        assert "Changed: College Academic Integrity Policy (effective January 4, 2099)" in warning, warning
         b.close()
 
         # Opened again before the date, the editor edits the current version and shows the coming change.
         again = wording_page(browser, site, "academic-integrity")
         info = again.text("#ce-section-info")
         assert "2026.07" in info, info
-        assert "Coming changes" in info and "2027.01.04, takes effect January 4, 2027" in info and "Descriptive link words." in info, info
+        assert "Coming changes" in info and "2099.01.04, takes effect January 4, 2099" in info and "Descriptive link words." in info, info
         assert "Complaint and grievance policy and procedure" not in again.page.input_value("#ce-text")
         again.close()
     finally:
@@ -662,7 +665,7 @@ def scheduled_versions_wait_for_their_effective_date(browser, base):
         manifest["dataVersions"]["academic-calendar.json"]["scheduled"] = [
             {"file": "academic-calendar-effective-2099-01-04.json", "version": "2099.01.04", "effectiveDate": "2099-01-04"}]
         entry = lambda version, effective, title, file, scheduled, n: {
-            "contentVersion": f"2026.12.16-{n}", "published": "2026-12-16", "file": file, "title": title,
+            "contentVersion": f"2026.12.16-{n}", "published": today, "file": file, "title": title,
             "version": version, "effectiveDate": effective, "scheduledFile": scheduled}
         manifest["history"] = [
             entry("2099.01.04", "2099-01-04", "Important dates (academic calendar)", "academic-calendar.json", "academic-calendar-effective-2099-01-04.json", 5),
