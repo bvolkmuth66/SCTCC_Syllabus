@@ -304,6 +304,67 @@ def ai_practice_wording_fills_and_is_editable(browser, base):
 
 
 @test
+def sample_wording_fills_every_field_and_can_be_undone_by_editing(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.page.evaluate("document.querySelectorAll('.editor-group').forEach(g => g.open = true)")
+    with open(os.path.join(ROOT, "content", "sample-wording.json"), encoding="utf-8") as handle:
+        samples = {item["field"]: item["text"] for item in json.load(handle)["samples"]}
+    boxes = p.page.eval_on_selector_all("[data-sample-for]", "all => all.map(b => b.dataset.sampleFor)")
+    assert sorted(boxes) == sorted(samples), "every sample has a place in the editor, and every place has a sample"
+    for path, text in samples.items():
+        box = "#f-" + path.replace(".", "-")
+        assert box[1:] + "-sample" in p.page.get_attribute(box, "aria-describedby"), "a screen reader reads the sample with the field"
+        p.page.eval_on_selector(f"[data-sample-path='{path}']", "b => b.click()")
+        assert p.page.input_value(box) == text, path
+        assert p.page.evaluate("document.activeElement.id") == box[1:], path
+    p.page.wait_for_timeout(500)
+    assert "Late work is not accepted." in p.text("#course-policies"), "the preview shows it"
+    p.close()
+
+
+@test
+def sample_wording_asks_before_replacing_and_turns_its_section_on(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    p.open_group("editor-policies")
+    messages = []
+    answer = {"accept": False}
+
+    def respond(dialog):
+        messages.append(dialog.message)
+        if answer["accept"]:
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    p.page.on("dialog", respond)
+    late = p.page.get_by_role("button", name=re.compile(r"^Use this wording\s*: Late policy$"))
+    p.page.fill("#f-policies-lateWork", "Labs may be one day late.")
+    late.click()
+    assert p.page.input_value("#f-policies-lateWork") == "Labs may be one day late.", "Cancel keeps the instructor's text"
+    answer["accept"] = True
+    late.click()
+    assert p.page.input_value("#f-policies-lateWork") == "Late work is not accepted."
+    late.click()
+    assert len(messages) == 2, "nothing to ask when the box already has the sample"
+
+    p.open_group("editor-first-week")
+    assert not p.page.is_checked("#f-optionalSections-courseLogin")
+    p.page.eval_on_selector("[data-sample-path='course.courseLogin']", "b => b.click()")
+    assert p.page.is_checked("#f-optionalSections-courseLogin"), "the section is turned on so the wording appears"
+    selected = p.page.evaluate("(() => { const b = document.activeElement; return b.value.slice(b.selectionStart, b.selectionEnd); })()")
+    assert selected == "[fill in: date and time]", selected
+    p.page.click("#run-check")
+    assert "[fill in: date and time]" in p.text("#check-results"), "a blank left in the text is reported"
+    p.page.focus("#f-course-courseLogin")
+    p.page.fill("#f-course-courseLogin", "Log in by January 13 at 5 p.m.")
+    p.page.click("#run-check")
+    assert "[fill in:" not in p.text("#check-results")
+    p.close()
+
+
+@test
 def missing_marker_opens_the_editor_at_its_field(browser, base):
     p = Page(browser, base)
     p.start_blank()

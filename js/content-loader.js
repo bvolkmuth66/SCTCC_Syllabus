@@ -390,6 +390,34 @@ window.SCTCC = window.SCTCC || {};
     }
   }
 
+  /*
+   * Sample wording for the instructor's own fields (content/sample-wording.json),
+   * as a map from data field ("policies.lateWork") to text. Entries missing a
+   * field or text are skipped and reported.
+   */
+  async function loadSampleWording(fileName, baseUrl) {
+    if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
+      return { samples: {}, problems: ["The manifest lists an invalid sample wording file name."] };
+    }
+    try {
+      const raw = JSON.parse(await fetchText(new URL(fileName, baseUrl)));
+      const problems = [];
+      const samples = {};
+      (raw && Array.isArray(raw.samples) ? raw.samples : []).forEach((entry, index) => {
+        const path = entry && String(entry.field || "").trim();
+        const text = entry && String(entry.text || "").trim();
+        if (!/^[a-z]+(\.[a-z]+)+$/i.test(path || "") || !text) problems.push(`${fileName}: sample ${index + 1} is missing its field or text and was skipped.`);
+        else samples[path] = text;
+      });
+      return { samples, problems };
+    } catch (error) {
+      return {
+        samples: {},
+        problems: [`${fileName}: ${error instanceof ContentLoadError ? error.message : "could not be read (check that it is valid JSON)."}`]
+      };
+    }
+  }
+
   /* Load one JSON file from the content folder (used for catalog files). */
   async function loadJsonFile(fileName, config) {
     if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
@@ -521,7 +549,7 @@ window.SCTCC = window.SCTCC || {};
    */
   async function loadContent(config) {
     const outcome = {
-      manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [], mntcGoals: null,
+      manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [], mntcGoals: null, sampleWording: {},
       asOf: "", asOfIsNotToday: false, history: [], contentVersion: "", waiting: []
     };
     try {
@@ -579,6 +607,11 @@ window.SCTCC = window.SCTCC || {};
       const mntc = await loadMntcGoalAreas(outcome.manifest.mntcGoalAreasFile, baseUrl);
       outcome.mntcGoals = mntc.goals;
       outcome.errors.push(...mntc.problems);
+    }
+    if (outcome.manifest.sampleWordingFile) {
+      const wording = await loadSampleWording(outcome.manifest.sampleWordingFile, baseUrl);
+      outcome.sampleWording = wording.samples;
+      outcome.errors.push(...wording.problems);
     }
     if (outcome.manifest.catalogIndexFile) {
       const catalogs = await loadCatalogIndex(outcome.manifest.catalogIndexFile, baseUrl);

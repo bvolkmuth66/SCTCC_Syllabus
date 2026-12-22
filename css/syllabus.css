@@ -758,6 +758,11 @@ button.missing-link:focus-visible {
   color: var(--sctcc-text-muted);
 }
 
+/* Sample wording and its Use this wording button, between a field's label and its box. */
+.sample-wording:not(:empty) {
+  margin: 0 0 0.45rem;
+}
+
 .field input[type="text"],
 .field input[type="email"],
 .field input[type="tel"],

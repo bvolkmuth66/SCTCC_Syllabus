@@ -48,6 +48,7 @@ window.SCTCC = window.SCTCC || {};
   /*
    * kind: "text" | "email" | "tel" | "url" | "date" | "time" | "number" | "textarea" | "lines" | "select"
    * "lines" edits a list: one item per line.
+   * sample: true leaves room for the field's sample wording and its button (refreshSampleWording).
    */
   function field(kind, path, label, options) {
     const opts = options || {};
@@ -85,6 +86,7 @@ window.SCTCC = window.SCTCC || {};
     return el("div", { class: `field field-${kind}${opts.narrow ? " field-narrow" : ""}${opts.className ? ` ${opts.className}` : ""}` },
       el("label", { for: id }, label, opts.optionalLabel ? el("span", { class: "field-optional" }, " (optional)") : null),
       hintFor(id, opts.hint),
+      opts.sample ? el("div", { class: "sample-wording", "data-sample-for": path, "data-sample-label": label }) : null,
       control);
   }
 
@@ -381,7 +383,7 @@ window.SCTCC = window.SCTCC || {};
         actionButton("add-office-hours", "Add office hours", "btn-primary", { id: "add-office-hours" }),
         field("textarea", "instructor.officeHours", "Other office hours information", {
           optionalLabel: true,
-          hint: "For example: Other times by appointment. Office hours are not held during breaks."
+          sample: true
         }),
         field("url", "instructor.bookingUrl", "“Book time with me” link", {
           optionalLabel: true,
@@ -389,7 +391,7 @@ window.SCTCC = window.SCTCC || {};
         })
       ], "office-hours-group"),
       field("text", "instructor.preferredContactMethod", "Best way to contact me", { hint: "Completes the sentence “The best way to contact me is by …” For example: email" }),
-      field("textarea", "instructor.responseTime", "Response time", { hint: "For example: You can expect a response to email questions within 24 hours Mondays–Thursdays." }),
+      field("textarea", "instructor.responseTime", "Response time", { sample: true }),
       fieldset("Photo", [
         toggle("instructorPhoto", "Include my photo"),
         el("div", { class: "field" },
@@ -446,7 +448,8 @@ window.SCTCC = window.SCTCC || {};
         el("p", { id: "meeting-summary", class: "editor-note", "aria-live": "polite" })),
       field("textarea", "course.modalityNote", "Additional modality information", {
         optionalLabel: true,
-        hint: "For example (blended/hybrid): The lecture component of this course is online with pre-recorded lectures."
+        hint: "Anything else students should know about how the course meets. The sample is for a blended/hybrid course.",
+        sample: true
       }),
       note("Use the college’s official dates. The course must not begin before the official semester start date and must include final exam week."),
       el("div", { id: "college-dates", class: "college-dates" }),
@@ -475,7 +478,8 @@ window.SCTCC = window.SCTCC || {};
         toggle("courseLogin", "Include course log-in requirements"),
         field("textarea", "course.courseLogin", "Log-in requirement", {
           rows: 4,
-          hint: "Appears after the college’s first-week note. Sample: If you have not logged in to the course and participated in the Discussions by [date and time], you will be dropped from the course during the first week."
+          hint: "Appears after the college’s first-week note.",
+          sample: true
         })
       ])
     ]);
@@ -549,13 +553,14 @@ window.SCTCC = window.SCTCC || {};
     return group("editor-policies", "Course policies", [
       field("textarea", "policies.attendance", "Attendance", {
         rows: 5,
-        hint: "Appears after the college’s first-week and administrative-withdrawal text. Sample: Please see me or send me an email with any attendance-related issues throughout the semester."
+        hint: "Appears after the college’s first-week and administrative-withdrawal text.",
+        sample: true
       }),
       el("p", { class: "editor-note" },
         "The withdrawal date in the college’s administrative-withdrawal text (4.1) comes from ",
         el("strong", null, "Last day to withdraw"), " under Credits, modality, dates, and requisites. ",
         el("button", { type: "button", class: "btn btn-small", "data-go-path": "course.withdrawalDate" }, "Go to the withdrawal date")),
-      field("textarea", "policies.lateWork", "Late policy", { hint: "Sample: Late work is not accepted." }),
+      field("textarea", "policies.lateWork", "Late policy", { sample: true }),
       field("text", "policies.acceptedFileFormats", "Accepted file formats for D2L Assignments", {
         optionalLabel: true,
         hint: "Leave blank to use the college default: Microsoft Word or PDF."
@@ -653,7 +658,7 @@ window.SCTCC = window.SCTCC || {};
       field("textarea", "grading.intro", "Assignments & points introduction", {
         rows: 4,
         optionalLabel: true,
-        hint: "Sample: There are eight units in this course… Assessments for the course include:"
+        sample: true
       }),
 
       el("h3", { class: "editor-subheading" }, "Assessment categories"),
@@ -692,19 +697,20 @@ window.SCTCC = window.SCTCC || {};
 
       fieldset("Grades", [
         field("textarea", "grading.gradesNarrative.postedWhere", "Where grades are posted", {
-          hint: "Sample: You can check your grade through D2L Brightspace Grades at any point during the semester."
+          sample: true
         }),
         field("textarea", "grading.gradesNarrative.turnaround", "Grading turnaround", {
-          hint: "Sample: You can expect to have graded assignments returned within 5 days of the due date. (A 3- to 5-day turnaround is encouraged.)"
+          hint: "A 3- to 5-day turnaround is encouraged.",
+          sample: true
         }),
         field("textarea", "grading.gradesNarrative.contact", "Questions about grades", { optionalLabel: true }),
-        field("textarea", "grading.gradesNarrative.additional", "Additional grading information", { optionalLabel: true })
+        field("textarea", "grading.gradesNarrative.additional", "Additional grading information", { optionalLabel: true, sample: true })
       ]),
       fieldset("Time commitment", [
         toggle("timeCommitment", "Include a Time Commitment section"),
         field("textarea", "grading.timeCommitment", "Time commitment", {
           rows: 4,
-          hint: "Sample: You should expect to spend two hours outside of class for each hour of lecture and one hour outside of class for each hour of lab…"
+          sample: true
         })
       ])
     ]);
@@ -724,7 +730,8 @@ window.SCTCC = window.SCTCC || {};
           "Shift dates moves every calendar date by the same number of days, like D2L does when a course is copied: for example, the first day of class last year to the first day of class this year.")),
       field("textarea", "calendar.locationStatement", "Statement about the course schedule", {
         optionalLabel: true,
-        hint: "Shown above the calendar, or by itself if you do not build a calendar. For example: The complete, current schedule is posted in D2L under Content > Course Schedule."
+        hint: "Shown above the calendar, or by itself if you do not build a calendar.",
+        sample: true
       }),
 
       el("h3", { class: "editor-subheading" }, "Calendar settings"),
@@ -1071,6 +1078,60 @@ window.SCTCC = window.SCTCC || {};
             el("p", null, practice.text)));
       }),
       el("div", { class: "button-row" }, actionButton("use-ai-practice", "Use this practice’s wording", "btn-small", { "aria-describedby": "ai-practice-hint" }))));
+  }
+
+  /* ---------- Sample wording ---------- */
+
+  /* A spot in the sample wording that the instructor must complete; Save as PDF stops while one is left. */
+  const SAMPLE_BLANK = /\[fill in: [^\]]*\]/i;
+
+  /*
+   * Show each field's sample wording (content/sample-wording.json) with a Use this
+   * wording button. A field with no sample in the file shows neither.
+   */
+  function refreshSampleWording() {
+    if (!root) return;
+    const samples = app.sampleWording();
+    root.querySelectorAll("[data-sample-for]").forEach((box) => {
+      const path = box.getAttribute("data-sample-for");
+      const id = fieldId(path);
+      const control = document.getElementById(id);
+      const sample = samples[path];
+      box.textContent = "";
+      const described = [document.getElementById(`${id}-hint`) ? `${id}-hint` : "", sample ? `${id}-sample` : ""].filter(Boolean).join(" ");
+      if (described) control.setAttribute("aria-describedby", described);
+      else control.removeAttribute("aria-describedby");
+      if (!sample) return;
+      box.appendChild(el("p", { id: `${id}-sample`, class: "field-hint" }, el("strong", null, "Sample: "), sample));
+      const button = actionButton("use-sample", "Use this wording", "btn-small", { "data-sample-path": path });
+      button.appendChild(el("span", { class: "visually-hidden" }, `: ${box.getAttribute("data-sample-label")}`));
+      box.appendChild(button);
+    });
+  }
+
+  function applySampleWording(path) {
+    const sample = app.sampleWording()[path];
+    const control = document.getElementById(fieldId(path));
+    if (!sample || !control) return;
+    const label = root.querySelector(`[data-sample-for="${path}"]`).getAttribute("data-sample-label");
+    const current = control.value.trim();
+    if (current && current !== sample
+      && !window.confirm(`Replace what you typed in ${label} with the sample wording? You can still edit it afterward.`)) return;
+    control.value = sample;
+    control.dispatchEvent(new Event("input", { bubbles: true })); /* saved the same way as typing */
+    /* Wording in a section that is turned off would not appear, so turn the section on. */
+    const key = path.split(".").pop();
+    const section = document.getElementById(fieldId(`optionalSections.${key}`));
+    const turnedOn = section && !section.checked;
+    if (turnedOn) section.click();
+    focusField(path);
+    const blank = SAMPLE_BLANK.exec(sample);
+    if (blank) control.setSelectionRange(blank.index, blank.index + blank[0].length);
+    announce([
+      `Used the sample wording in ${label}.`,
+      turnedOn ? "Its section is now included in your syllabus." : "",
+      blank ? "Replace each [fill in: …] with your own information." : "You can edit it."
+    ].filter(Boolean).join(" "));
   }
 
   /* ---------- College catalog comparison ---------- */
@@ -1445,6 +1506,7 @@ window.SCTCC = window.SCTCC || {};
       refreshCalendarDates();
       refreshCatalog();
       refreshAiPractices();
+      refreshSampleWording();
       updatePhotoStatus();
     }
   }
@@ -2094,6 +2156,10 @@ window.SCTCC = window.SCTCC || {};
         break;
       }
 
+      case "use-sample":
+        applySampleWording(button.getAttribute("data-sample-path"));
+        break;
+
       case "fill-from-catalog":
         SCTCC.catalogFill.open();
         break;
@@ -2425,6 +2491,7 @@ window.SCTCC = window.SCTCC || {};
     refreshCollegeDates,
     refreshCatalog: () => refreshCatalog(),
     refreshAiPractices: () => refreshAiPractices(),
+    refreshSampleWording: () => refreshSampleWording(),
     refreshGrading,
     /* After the calendar workspace changes the calendar. */
     refreshCalendar() {
