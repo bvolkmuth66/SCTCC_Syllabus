@@ -332,7 +332,8 @@
       const withoutLinks = line.replace(linkPattern, "$1");
       if (/\[[^\]]*\]\s+\(/.test(withoutLinks)) problems.push({ level: "error", line: lineNumber, message: "A link has a space between ] and (. Remove it so the link works." });
       else if (/\]\(/.test(withoutLinks) || /\[[^\]]*$/.test(withoutLinks)) problems.push({ level: "error", line: lineNumber, message: "A link is not finished. Links are written [words](https://address)." });
-      const bare = withoutLinks.match(/\b(https?:\/\/[^\s)]+|www\.[^\s)]+)/);
+      /* Look outside links only: a link whose words are its address is already a link. */
+      const bare = line.replace(linkPattern, " ").match(/\b(https?:\/\/[^\s)]+|www\.[^\s)]+)/);
       if (bare) problems.push({ level: "warning", line: lineNumber, message: `The web address ${bare[1]} is shown as plain text. Make it a link with words, using the Link button.` });
       const placeholder = PLACEHOLDERS.exec(withoutLinks);
       if (placeholder) problems.push({ level: "warning", line: lineNumber, message: `“${placeholder[1]}” looks like a placeholder left from a template.` });

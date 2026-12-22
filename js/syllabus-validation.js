@@ -59,7 +59,7 @@ window.SCTCC = window.SCTCC || {};
    * mapped to the field that fills them.
    */
   const MARKER_PATHS = {
-    "Course number": "course.number",
+    "Course number": "course.prefix", /* the page title: marks a missing prefix and number together */
     "Course prefix & number": "course.prefix",
     "Course name": "course.title",
     "Title": "course.title",
@@ -105,6 +105,7 @@ window.SCTCC = window.SCTCC || {};
   };
 
   const FRIENDLY_MARKERS = {
+    "Course number": "Course prefix and number",
     "Course prefix & number": "Course prefix and number",
     "Title": "Course title",
     "Course name": "Course title",
@@ -161,10 +162,12 @@ window.SCTCC = window.SCTCC || {};
     const seen = new Set();
     previewRoot.querySelectorAll(".missing-value").forEach((marker) => {
       if (marker.closest(".instructor-only")) return;
-      const match = /^\[(.+) needed\]$/.exec(marker.textContent.trim());
-      const label = match ? match[1] : marker.textContent.trim();
+      /* A marker that is a button also holds hidden " Go to field" text, so read only up to the bracket. */
+      const text = marker.textContent.trim();
+      const match = /^\[(.+?) needed\]/.exec(text);
+      const label = match ? match[1] : text;
       const shown = FRIENDLY_MARKERS[label] || label;
-      const path = MARKER_PATHS[label] || "";
+      const path = marker.getAttribute("data-go-path") || MARKER_PATHS[label] || "";
       const key = path || shown;
       if (seen.has(key)) return; /* the same field can be marked in more than one place */
       seen.add(key);
@@ -348,6 +351,11 @@ window.SCTCC = window.SCTCC || {};
     const notices = [];
 
     scanMarkers(input.previewRoot, errors);
+    /* With only one of the two filled in, the title shows no "[… needed]" marker. */
+    const prefix = String(data.course.prefix || "").trim();
+    const number = String(data.course.number || "").trim();
+    if (prefix && !number) errors.push(finding("Missing: Course number.", "course.number", { kind: "missing" }));
+    if (number && !prefix) errors.push(finding("Missing: Course prefix.", "course.prefix", { kind: "missing" }));
 
     const instructorEmail = String(data.instructor.email || "").trim();
     if (instructorEmail && !isEmail(instructorEmail)) {

@@ -291,6 +291,7 @@ window.SCTCC = window.SCTCC || {};
         actionButton("save-as", "Save as…"),
         actionButton("open", "Open a saved syllabus")),
       el("div", { class: "button-row" },
+        actionButton("next-term", "Start next term from this syllabus…"),
         actionButton("import-docx", "Import a previous syllabus…"),
         actionButton("start-over", "Start over…"),
         actionButton("reset", "Clear this syllabus", "btn-danger")),
@@ -1659,13 +1660,74 @@ window.SCTCC = window.SCTCC || {};
       return;
     }
     SCTCC.files.setCurrentFile(read.handle);
+    rememberFileTerm(result.data, read.fileName);
     const warnings = result.warnings.slice();
     const oldCalendar = calendarFromEarlierTerm(result.data);
     if (oldCalendar) warnings.push(oldCalendar);
     openData(result.data, `Opened ${read.fileName}.`, warnings, { fileName: read.fileName });
   }
 
-  /* A saved syllabus whose calendar dates are all in the past: point to Shift dates and Reuse. */
+  /*
+   * The term held by the file that Save would update. If the syllabus is moved to another
+   * term, Save asks for a new file instead of replacing the earlier term's syllabus.
+   */
+  let fileTerm = null;
+
+  function rememberFileTerm(data, fileName) {
+    const { term, year, startDate } = data.course;
+    fileTerm = { term, year, startDate, fileName };
+  }
+
+  function movedToAnotherTerm(data) {
+    if (!fileTerm || !SCTCC.files.hasCurrentFile()) return false;
+    const { term, year, startDate } = data.course;
+    const changed = (before, now) => Boolean(before && now && before !== now);
+    if (changed(fileTerm.term, term) || changed(fileTerm.year, year)) return true;
+    const before = util.parseISODate(fileTerm.startDate);
+    const now = util.parseISODate(startDate);
+    return Boolean(before && now && Math.abs(now - before) > 30 * 24 * 60 * 60 * 1000);
+  }
+
+  /*
+   * Start next term from the open syllabus: a new, unsaved syllabus with the same content
+   * and without the old term and dates. The file it came from is not touched. The calendar
+   * rows keep their dates, because Shift dates and Reuse work from them.
+   */
+  function startNextTerm() {
+    if (app.isBlank()) {
+      showMessages("info", "Open last term’s syllabus first.", ["Choose Open a saved syllabus, then choose Start next term from this syllabus."]);
+      announce("Open last term’s syllabus first.");
+      return;
+    }
+    const source = app.fileName();
+    const unsaved = app.hasUnsavedChanges();
+    const question = ["Start next term from this syllabus?",
+      "You get a copy with everything except the term, year, and course dates."];
+    if (source) question.push(`${source} stays as you last saved it.`);
+    if (unsaved) {
+      question.push(source
+        ? `You have changes that are not saved in ${source}. They will be in the new copy only. To keep them in ${source} too, choose Cancel, then Save.`
+        : "This syllabus has not been saved to a file. To keep a copy with its current dates, choose Cancel, then Save.");
+    }
+    if (!window.confirm(question.join("\n\n"))) return;
+
+    const data = JSON.parse(JSON.stringify(app.getData()));
+    data.meta.id = SCTCC.createEmptySyllabusData().meta.id;
+    data.meta.lastRevised = "";
+    ["term", "year", "startDate", "endDate", "dropDate", "withdrawalDate", "catalogId"].forEach((key) => { data.course[key] = ""; });
+    const lines = [
+      "Course: choose the new term and year.",
+      "Credits, modality, dates, and requisites: click Fill in these dates, and check the meeting days, times, and room."
+    ];
+    if (data.calendar.entries.length) {
+      lines.push("Course calendar: it still has the old dates. Choose Shift dates… (moves every date by the same number of days), or open the calendar workspace and use Reuse last term’s schedule… (lays the topics onto the new term’s class days).");
+    }
+    lines.push("Look for old dates in text you typed, such as your course log-in requirement and policies.");
+    lines.push("Save syllabus asks for a new file.");
+    openImported(data, source ? `This is now a new syllabus, copied from ${source}. Next steps:` : "This is now a new syllabus for next term. Next steps:", lines);
+  }
+
+  /* A saved syllabus whose calendar dates are all in the past: point to Start next term. */
   function calendarFromEarlierTerm(data) {
     const dates = data.calendar.entries.map((entry) => entry.date).filter((date) => util.parseISODate(date)).sort();
     if (!dates.length) return "";
@@ -1674,7 +1736,7 @@ window.SCTCC = window.SCTCC || {};
     if (dates[dates.length - 1] >= todayISO) return "";
     const term = [data.course.term, data.course.year].filter(Boolean).join(" ");
     return `The course calendar is from an earlier term${term ? ` (${term})` : ""}: its last date is ${util.formatDate(dates[dates.length - 1], "long")}. ` +
-      "To carry it forward, choose the new term under Course and use Fill in these dates, then in Course calendar choose Shift dates… (moves every date by the same number of days) or open the calendar workspace and use Reuse last term’s schedule… (lays the topics onto the new term’s class days).";
+      "To use it for a new term, choose Start next term from this syllabus. This file stays as it is, and the next steps are listed for you.";
   }
 
   async function handleOpen() {
@@ -1693,7 +1755,13 @@ window.SCTCC = window.SCTCC || {};
       return;
     }
     const data = app.getData();
-    const result = saveAs
+    const earlierFile = movedToAnotherTerm(data) ? fileTerm.fileName : "";
+    const askWhere = saveAs || Boolean(earlierFile);
+    if (earlierFile && !saveAs) {
+      const lines = [`Choose a name for the new term’s file, so ${earlierFile} is kept. If you were only correcting the dates, choose ${earlierFile} to replace it.`];
+      showMessages("info", `This syllabus has moved to another term since it was saved as ${earlierFile}.`, lines);
+    }
+    const result = askWhere
       ? await SCTCC.files.saveAs(data, app.contentVersion(), app.suggestedFileName())
       : await SCTCC.files.save(data, app.contentVersion(), app.suggestedFileName());
     if (result.cancelled) return;
@@ -1703,12 +1771,14 @@ window.SCTCC = window.SCTCC || {};
       return;
     }
     app.markSaved(result.fileName);
+    rememberFileTerm(data, result.fileName);
     if (result.method === "download") {
       showMessages("info", `Downloaded ${result.fileName}.`,
         ["Move it from your Downloads folder to your own folder or OneDrive. To keep editing later, use Open a saved syllabus and choose that file."]);
       announce(`Downloaded ${result.fileName}.`);
     } else {
-      showMessages("info", `Saved ${result.fileName}.`);
+      const kept = earlierFile && earlierFile !== result.fileName ? [`${earlierFile} was not changed.`] : [];
+      showMessages("info", `Saved ${result.fileName}.`, kept);
       announce(`Saved ${result.fileName}.`);
     }
   }
@@ -1734,6 +1804,10 @@ window.SCTCC = window.SCTCC || {};
 
       case "open":
         handleOpen();
+        break;
+
+      case "next-term":
+        startNextTerm();
         break;
 
       case "import-docx":

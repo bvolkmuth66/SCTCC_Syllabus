@@ -56,6 +56,10 @@ address {
   overflow-wrap: anywhere; /* long words and addresses wrap instead of running under the photo */
 }
 
+td a {
+  overflow-wrap: anywhere;
+}
+
 /* Never print builder controls, notes, status, or disabled content. */
 .screen-only,
 .instructor-only,
