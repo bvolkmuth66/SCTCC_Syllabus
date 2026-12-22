@@ -13,6 +13,7 @@ Optional: CHROME_PATH=/path/to/chrome to use an installed Chrome instead.
 """
 import functools
 import http.server
+import io
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import tempfile
 import textwrap
 import threading
 import traceback
+import zipfile
 
 from playwright.sync_api import sync_playwright
 
@@ -1510,6 +1512,205 @@ def a_link_whose_words_are_its_address_is_not_called_plain_text(browser, base):
     assert not [m for m in check("Visit [www.sctcc.edu/accessibility](https://www.sctcc.edu/accessibility).") if "plain text" in m]
     assert [m for m in check("Visit www.sctcc.edu/accessibility.") if "plain text" in m]
     assert [m for m in check("[Office](https://www.sctcc.edu/a) or https://www.sctcc.edu/b") if "sctcc.edu/b is shown as plain text" in m]
+    p.close()
+
+
+def separate_lecture_and_lab(p, lab_days=("tuesday",)):
+    """Lecture Monday and Wednesday 9:00 to 9:50 in 1-405; lab 1:00 to 2:50 in 1-410; Spring 2027 dates."""
+    page = p.page
+    p.open_group("editor-course")
+    page.select_option("#f-course-term", "Spring")
+    page.select_option("#f-course-year", "2027")
+    p.open_group("editor-schedule")
+    page.select_option("#f-course-modality", "residential")
+    page.fill("#f-course-startDate", "2027-01-11")
+    page.fill("#f-course-endDate", "2027-01-29")
+    page.check("#f-course-meetingPattern-days-monday")
+    page.check("#f-course-meetingPattern-days-wednesday")
+    page.select_option("#f-course-meetingPattern-startTime", "9")
+    page.select_option("#f-course-meetingPattern-endTime", "9")
+    page.select_option("#f-course-meetingPattern-endTime-minute", "50")
+    page.fill("#f-course-location", "1-405")
+    assert not page.is_visible("#lab-fields")
+    page.check("#f-course-separateLab")
+    assert page.is_visible("#lab-fields")
+    for day in lab_days:
+        page.check(f"#f-course-labPattern-days-{day}")
+    page.select_option("#f-course-labPattern-startTime", "1")
+    page.select_option("#f-course-labPattern-endTime", "2")
+    page.select_option("#f-course-labPattern-endTime-minute", "50")
+    page.fill("#f-course-labPattern-location", "1-410")
+    page.wait_for_timeout(500)
+
+
+def word_file(paragraphs):
+    """A small .docx: paragraphs = [(style, text)]."""
+    space = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    body = "".join(f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>' for style, text in paragraphs)
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", f"<w:document {space}><w:body>{body}</w:body></w:document>")
+        archive.writestr("word/styles.xml", f"<w:styles {space}/>")
+    return data.getvalue()
+
+
+def calendar_days(p):
+    return p.page.eval_on_selector_all(".calendar-table tbody tr", "rows => rows.map((row) => row.cells[3].textContent)")
+
+
+@test
+def lecture_and_lab_have_their_own_times_and_rooms(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    separate_lecture_and_lab(p)
+    lines = p.page.eval_on_selector_all("#course-information .meeting-list li", "items => items.map((item) => item.textContent)")
+    assert lines == ["Lecture: Mondays and Wednesdays from 9:00 a.m. to 9:50 a.m. in room 1-405.",
+                     "Lab: Tuesdays from 1:00 p.m. to 2:50 p.m. in room 1-410."], lines
+    summary = p.text("#meeting-summary")
+    assert "Lecture meets Mondays and Wednesdays, 9:00 a.m. to 9:50 a.m. Lab meets Tuesdays" in summary, summary
+    p.page.fill("#f-course-labPattern-location", "")
+    p.page.wait_for_timeout(500)
+    p.page.click("#run-check")
+    p.page.click("#check-results li:has-text('Missing: Lab room number') button")
+    p.page.wait_for_timeout(300)
+    assert p.page.evaluate("document.activeElement.id") == "f-course-labPattern-location"
+    # Overlapping times on a shared day are flagged; turning the box off keeps the lab information.
+    p.page.check("#f-course-labPattern-days-monday")
+    p.page.select_option("#f-course-labPattern-startTime", "9")
+    p.page.select_option("#f-course-labPattern-startTime-period", "am")
+    p.page.wait_for_timeout(300)
+    assert "Lecture and lab overlap on Monday" in p.text("#meeting-summary")
+    p.page.uncheck("#f-course-separateLab")
+    p.page.wait_for_timeout(500)
+    assert "course which meets Mondays and Wednesdays from 9:00 a.m. to 9:50 a.m. in room 1-405." in p.text("#course-information")
+    p.page.check("#f-course-separateLab")
+    assert p.page.is_checked("#f-course-labPattern-days-tuesday")
+    p.close()
+
+
+@test
+def calendar_labels_lecture_and_lab_days(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    separate_lecture_and_lab(p, ("tuesday", "wednesday"))
+    p.open_group("editor-calendar")
+    p.page.click("#calendar-generate")
+    p.page.wait_for_timeout(500)
+    assert calendar_days(p)[:3] == ["Mon Lecture", "Tue Lab", "Wed Lecture and lab"], calendar_days(p)
+    assert "Tue 01/12/2027 · Lab" in p.text("#calendar-summary-1")
+    csv = p.page.evaluate("""() => {
+        const data = SCTCC.createEmptySyllabusData();
+        Object.assign(data.course, { separateLab: true, startDate: '2027-01-11', endDate: '2027-01-29' });
+        data.course.meetingPattern.days = ['Monday', 'Wednesday', 'Friday'];
+        data.course.labPattern.days = ['Tuesday', 'Thursday'];
+        const made = SCTCC.calendar.generate(data);
+        data.calendar.entries = made.entries;
+        return [made.ok, made.entries.length, SCTCC.calendar.toCsv(data).split('\\r\\n').slice(0, 3)];
+    }""")
+    assert csv[0] and csv[1] == 15, "five class days a week are allowed for lecture plus lab"
+    assert ",Day,Class,Topic," in csv[2][0] and ",Mon,Lecture," in csv[2][1] and ",Tue,Lab," in csv[2][2], csv
+    p.close()
+
+
+@test
+def snow_day_moves_lab_topics_only_to_labs(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    separate_lecture_and_lab(p)
+    p.open_group("editor-calendar")
+    p.page.click("#calendar-generate")
+    p.page.wait_for_timeout(300)
+    for index in range(9):
+        p.page.evaluate(f"document.querySelector('details.calendar-row[data-index=\"{index}\"]').open = true")
+        p.page.fill(f"#f-calendar-entries-{index}-topic", f"T{index}")
+    p.page.click("[data-action='calendar-shift'][data-index='1']")
+    p.page.wait_for_timeout(500)
+    topics = p.page.eval_on_selector_all(".calendar-table tbody tr", "rows => rows.map((row) => row.cells[4].textContent)")
+    assert topics == ["T0", "", "T2", "T3", "T1", "T5", "T6", "T4", "T8", "T7"], topics
+    p.close()
+
+
+@test
+def calendar_workspace_shows_lecture_and_lab(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    separate_lecture_and_lab(p)
+    p.open_group("editor-calendar")
+    p.page.click("#calendar-generate")
+    p.page.wait_for_timeout(300)
+    with p.page.expect_popup() as popup:
+        p.page.click("#calendar-open-window")
+    workspace = popup.value
+    workspace.wait_for_selector(".ws-month .ws-entry")
+    heads = workspace.eval_on_selector_all(".ws-month .ws-entry-head", "items => items.map((item) => item.textContent)")
+    assert heads[:3] == ["Mtg 1 · Lecture", "Mtg 2 · Lab", "Mtg 3 · Lecture"], heads
+    workspace.check("#set-lab-day-3")
+    workspace.wait_for_timeout(300)
+    assert p.page.is_checked("#f-course-labPattern-days-thursday") and p.page.is_checked("#f-course-labPattern-days-tuesday")
+    assert not p.page.is_checked("#f-course-meetingPattern-days-thursday")
+    workspace.click("#ws-shift")
+    workspace.fill("#shift-lab-room", "2-100")
+    workspace.press("#shift-lab-room", "Tab")
+    workspace.wait_for_timeout(300)
+    assert "lecture 9:00 a.m.–9:50 a.m., room 1-405; lab 1:00 p.m.–2:50 p.m., room 2-100" in workspace.inner_text("#shift-meeting-status")
+    assert p.page.input_value("#f-course-labPattern-location") == "2-100"
+    assert p.page.input_value("#f-course-location") == "1-405"
+    # Reuse keeps lab topics on lab days.
+    saved = p.page.evaluate("""() => {
+        const data = SCTCC.createEmptySyllabusData();
+        data.course.separateLab = true;
+        data.course.meetingPattern.days = ['Monday'];
+        data.course.labPattern.days = ['Friday'];
+        data.calendar.entries = [
+            { week: 1, meeting: 1, date: '2026-08-24', topic: 'Lecture one' }, { week: 1, meeting: 2, date: '2026-08-28', topic: 'Lab one' },
+            { week: 2, meeting: 3, date: '2026-08-31', topic: 'Lecture two' }, { week: 2, meeting: 4, date: '2026-09-04', topic: 'Lab two' }];
+        return JSON.stringify(data);
+    }""")
+    workspace.click("#shift-buttons button:has-text('Cancel')")
+    workspace.click("#ws-reuse")
+    workspace.set_input_files("#reuse-file", {"name": "old.json", "mimeType": "application/json", "buffer": saved.encode()})
+    workspace.click("#reuse-body button:has-text('Place 4 topics')")
+    workspace.wait_for_timeout(400)
+    topics = p.page.eval_on_selector_all(".calendar-table tbody tr", "rows => rows.map((row) => row.cells[4].textContent)")
+    assert topics[:5] == ["Lecture one", "Lab one", "Lecture two", "", "Lab two"], topics
+    workspace.close()
+    p.close()
+
+
+@test
+def lecture_and_lab_survive_saving_and_importing(browser, base):
+    p = Page(browser, base)
+    p.start_blank()
+    separate_lecture_and_lab(p)
+    kept = p.page.evaluate("""() => {
+        const data = SCTCC.createEmptySyllabusData();
+        data.course.separateLab = true;
+        Object.assign(data.course.labPattern, { days: ['Tuesday'], startTime: '13:00', endTime: '14:50', location: '1-410' });
+        const read = SCTCC.validateSyllabusData(JSON.parse(JSON.stringify(SCTCC.createExportEnvelope(data, ''))));
+        const old = JSON.parse(JSON.stringify(data));
+        old.schemaVersion = '1.1';
+        delete old.course.separateLab;
+        delete old.course.labPattern;
+        const older = SCTCC.validateSyllabusData(old);
+        return [read.data.course.separateLab, read.data.course.labPattern, older.ok, older.data.course.separateLab, older.data.course.labPattern.days];
+    }""")
+    assert kept == [True, {"days": ["Tuesday"], "startTime": "13:00", "endTime": "14:50", "location": "1-410"}, True, False, []], kept
+    lines = p.page.eval_on_selector_all("#course-information .meeting-list li", "items => items.map((item) => item.textContent)")
+    q = Page(browser, base)
+    q.page.set_input_files("#import-word-file", {
+        "name": "syllabus.docx",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "buffer": word_file([("Heading1", "Course Information"), ("Heading2", "General Information"),
+                             ("Normal", "This is a residential course with separate lecture and lab meetings:"),
+                             *[("Normal", line) for line in lines]])})
+    q.page.wait_for_selector("#import-dialog[open]", timeout=30000)
+    assert "Lecture and lab meetings" in q.text("#import-dialog"), q.text("#import-dialog")
+    q.page.click("[data-review='apply']")
+    q.page.wait_for_timeout(500)
+    assert q.page.is_checked("#f-course-separateLab")
+    assert q.page.is_checked("#f-course-labPattern-days-tuesday") and q.page.is_checked("#f-course-meetingPattern-days-monday")
+    assert q.page.input_value("#f-course-labPattern-location") == "1-410" and q.page.input_value("#f-course-location") == "1-405"
+    q.close()
     p.close()
 
 

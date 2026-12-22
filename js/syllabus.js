@@ -476,14 +476,26 @@
   }
 
   /* "Mondays and Wednesdays from 9:00 a.m. to 10:50 a.m." with markers for anything missing. */
-  function meetingTimes(pattern) {
+  function meetingTimes(pattern, name) {
+    const label = (text) => (name ? `${name} ${text.toLowerCase()}` : text);
     const start = util.formatTime(pattern.startTime);
     const end = util.formatTime(pattern.endTime);
     return [
-      (pattern.days || []).length ? pluralDays(pattern.days) : missing("Meeting days"),
-      " from ", start || missing("Start time"),
-      " to ", end || missing("End time")
+      (pattern.days || []).length ? pluralDays(pattern.days) : missing(label("Meeting days")),
+      " from ", start || missing(label("Start time")),
+      " to ", end || missing(label("End time"))
     ];
+  }
+
+  /* Lecture and lab as a list, when they meet at different times or in different rooms. */
+  function lectureAndLab(course, online) {
+    if (!SCTCC.calendar.hasSeparateLab(course)) return null;
+    const line = (name, pattern, room) => el("li", null, el("strong", null, `${name}:`), " ",
+      ...meetingTimes(pattern, name),
+      online ? (util.formatTime(pattern.endTime) ? "" : ".") : [" in room ", valueOr(room, `${name} room number`), "."]);
+    return el("ul", { class: "meeting-list" },
+      line("Lecture", course.meetingPattern, course.location),
+      line("Lab", course.labPattern, course.labPattern.location));
   }
 
   function meetingSentence() {
@@ -491,7 +503,9 @@
     const pattern = course.meetingPattern || {};
     if (course.modality === "online") {
       const sentence = ["This is an exclusively online course with no face-to-face meetings."];
-      if (course.onlineFormat === "synchronous") {
+      if (SCTCC.calendar.hasSeparateLab(course)) {
+        sentence.push(" Lecture and lab meet live online at separate times, listed below.");
+      } else if (course.onlineFormat === "synchronous") {
         /* Times end in "a.m." or "p.m.", which already ends the sentence. */
         sentence.push(" Class meets live online ", ...meetingTimes(pattern), util.formatTime(pattern.endTime) ? "" : ".");
       } else if (course.onlineFormat === "asynchronous") {
@@ -510,8 +524,10 @@
     if (course.modality !== "residential" && course.modality !== "hybrid") {
       return [missing("Course modality")];
     }
+    const kind = course.modality === "hybrid" ? "blended/hybrid" : course.modality;
+    if (SCTCC.calendar.hasSeparateLab(course)) return [`This is a ${kind} course with separate lecture and lab meetings:`];
     return [
-      `This is a ${course.modality === "hybrid" ? "blended/hybrid" : course.modality} course which meets `,
+      `This is a ${kind} course which meets `,
       ...meetingTimes(pattern),
       " in room ", valueOr(course.location, "Room number"), "."
     ];
@@ -529,6 +545,7 @@
       el("p", null, el("strong", null, valueOr(courseIdentifier(), "Course prefix & number"), ": ", valueOr(course.title, "Title"))),
       el("p", null, creditsLine()),
       el("p", null, meetingSentence()),
+      course.modality ? lectureAndLab(course, course.modality === "online") : null,
       placementBlocks("modality"),
       textBlocks(course.modalityNote),
       el("p", null,
@@ -810,6 +827,12 @@
     return entry.isFinals ? `${entry.week} (Finals)` : String(entry.week);
   }
 
+  /* "Mon", with "Lecture" or "Lab" under it when they meet separately. */
+  function dayCell(entry) {
+    const session = SCTCC.calendar.sessionLabel(state.data, entry);
+    return el("td", null, util.weekdayName(entry.date, true), session ? [" ", el("span", { class: "calendar-session" }, session)] : null);
+  }
+
   function topicCell(entry) {
     if (!entry.noClass) return appendLinkedText(el("td"), entry.topic || "");
     return appendLinkedText(el("td", null, el("strong", null, "No Class")), entry.topic ? ` – ${entry.topic}` : "");
@@ -819,12 +842,13 @@
     const calendar = state.data.calendar;
     const entries = calendar.entries || [];
     const weekly = calendar.mode === "weekly";
+    const separateLab = SCTCC.calendar.hasSeparateLab(state.data.course);
     const statement = textBlocks(calendar.locationStatement, entries.length ? null : "Statement of where the course schedule is located");
     if (!entries.length) return majorSection("course-calendar", "Course Calendar", [statement]);
 
     const header = weekly
       ? ["Week", "Dates", "Topic", "Preparation/Reading", "Assignment Due", "Notes"]
-      : ["Week", "Meeting", "Date", "Day", "Topic", "Preparation/Reading", "Assignment Due", "Notes"];
+      : ["Week", "Meeting", "Date", separateLab ? "Day/Class" : "Day", "Topic", "Preparation/Reading", "Assignment Due", "Notes"];
 
     const rows = entries.map((entry) => {
       const date = util.formatDate(entry.date, "short");
@@ -837,7 +861,7 @@
           el("td", null, weekCell(entry)),
           el("td", null, entry.meeting ? String(entry.meeting) : ""),
           el("th", { scope: "row" }, date || "Unscheduled"),
-          el("td", null, util.weekdayName(entry.date, true))
+          dayCell(entry)
         ];
       return el("tr", { class: entry.noClass ? "no-class" : null },
         cells,

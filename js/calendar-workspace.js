@@ -122,6 +122,11 @@
     return `Meeting ${entry.meeting}`;
   }
 
+  /* "Lecture", "Lab", or "Lecture and lab" when they meet separately; otherwise "". */
+  function sessionLabel(index) {
+    return (state.snap.sessions && state.snap.sessions[index]) || "";
+  }
+
   function hasContent(entry) {
     return CONTENT_FIELDS.some((field) => String(entry[field] || "").trim());
   }
@@ -192,19 +197,25 @@
       region.appendChild(el("div", { class: "field" }, el("label", { for: "set-mode" }, "Calendar layout"), mode));
 
       if (!weekly) {
-        const courseDays = snap.course.meetingDays || [];
-        const days = el("fieldset", { class: "field ws-days" }, el("legend", null, "Meeting days"),
-          DAYS.map((day, index) => {
-            const id = `set-day-${index}`;
-            const input = el("input", { type: "checkbox", id, value: day, "data-focus-key": id, checked: courseDays.includes(day) || null });
-            input.addEventListener("change", () => {
-              const chosen = Array.from(region.querySelectorAll(".ws-days input:checked")).map((box) => box.value);
-              send({ op: "setMeetingDays", days: chosen });
-            });
-            return el("span", { class: "ws-day" }, input, el("label", { for: id }, SHORT_DAYS[index]));
-          }));
-        days.appendChild(el("p", { class: "ws-hint" }, "The course meeting days, the same as under Credits, modality, dates, and requisites. Changing them here changes them there."));
+        const dayChoices = (legend, chosenDays, which) => {
+          const prefix = which === "lab" ? "set-lab-day" : "set-day";
+          const box = el("fieldset", { class: "field ws-days" }, el("legend", null, legend),
+            DAYS.map((day, index) => {
+              const id = `${prefix}-${index}`;
+              const input = el("input", { type: "checkbox", id, value: day, "data-focus-key": id, checked: chosenDays.includes(day) || null });
+              input.addEventListener("change", () => {
+                const chosen = Array.from(box.querySelectorAll("input:checked")).map((item) => item.value);
+                send({ op: "setMeetingDays", which, days: chosen });
+              });
+              return el("span", { class: "ws-day" }, input, el("label", { for: id }, SHORT_DAYS[index]));
+            }));
+          return box;
+        };
+        const days = dayChoices(snap.course.separateLab ? "Lecture meeting days" : "Meeting days", snap.course.meetingDays || [], "lecture");
+        const lab = snap.course.separateLab ? dayChoices("Lab meeting days", snap.course.labDays || [], "lab") : null;
+        (lab || days).appendChild(el("p", { class: "ws-hint" }, "The course meeting days, the same as under Credits, modality, dates, and requisites. Changing them here changes them there."));
         region.appendChild(days);
+        if (lab) region.appendChild(lab);
       }
 
       region.appendChild(el("div", { class: "field" },
@@ -285,7 +296,7 @@
    */
   function emptyState() {
     const snap = state.snap;
-    const days = (snap.course.meetingDays || []).map((day) => `${day}s`);
+    const days = (snap.course.classDays || []).map((day) => `${day}s`);
     const dayText = days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days[days.length - 1]}` : days[0] || "";
     const panel = el("div", { class: "ws-empty", role: "region", "aria-labelledby": "ws-empty-title" },
       el("h2", { id: "ws-empty-title" }, "No calendar yet"));
@@ -417,7 +428,7 @@
       "aria-pressed": selected ? "true" : "false",
       "data-focus-key": `entry-${index}`
     },
-    el("span", { class: "ws-entry-head" }, entry.noClass ? "No class" : (state.snap.calendar.mode === "weekly" ? `Week ${entry.week}` : `${entry.isFinals ? "Finals · " : ""}Mtg ${entry.meeting}`)),
+    el("span", { class: "ws-entry-head" }, entry.noClass ? "No class" : (state.snap.calendar.mode === "weekly" ? `Week ${entry.week}` : `${entry.isFinals ? "Finals · " : ""}Mtg ${entry.meeting}${sessionLabel(index) ? ` · ${sessionLabel(index)}` : ""}`)),
     el("span", { class: "ws-entry-topic" }, entry.noClass ? (entry.notes || "") : (entry.topic || "No topic yet")),
     !compact && entry.due && !entry.noClass ? el("span", { class: "ws-entry-due" }, `Due: ${entry.due}`) : null,
     el("span", { class: "visually-hidden" }, `, ${longDate(entry.date)}${compact && entry.due && !entry.noClass ? `, due: ${entry.due}` : ""}`));
@@ -495,6 +506,7 @@
         el("thead", null, el("tr", null,
           el("th", { scope: "col" }, "Week"),
           weekly ? null : el("th", { scope: "col" }, "Meeting"),
+          state.snap.course.separateLab && !weekly ? el("th", { scope: "col" }, "Class") : null,
           el("th", { scope: "col" }, "Date"),
           el("th", { scope: "col" }, "Topic"),
           el("th", { scope: "col" }, "Preparation/Reading"),
@@ -506,6 +518,7 @@
           return el("tr", { class: `${entry.noClass ? "is-noclass" : ""}${entry.isFinals ? " is-finals" : ""}${state.selected === index ? " is-selected" : ""}` },
             el("td", null, String(entry.week || "")),
             weekly ? null : el("td", null, entry.noClass ? "—" : String(entry.meeting || "")),
+            state.snap.course.separateLab && !weekly ? el("td", null, sessionLabel(index) || "—") : null,
             el("td", null, choose),
             el("td", null, entry.noClass ? `No class${entry.notes ? ` · ${entry.notes}` : ""}` : (entry.topic || "—")),
             el("td", null, entry.preparation || "—"),
@@ -579,7 +592,7 @@
       const weekly = state.snap.calendar.mode === "weekly";
       title.textContent = entry.date ? `${rowName(entry)} · ${longDate(entry.date)}` : "Unscheduled topic";
       region.appendChild(el("p", { class: "ws-hint" },
-        entry.date ? `Week ${entry.week}${weekly && entry.weekEnd ? ` · ${weekdayDate(entry.date)} – ${weekdayDate(entry.weekEnd)}` : ""}${entry.isFinals ? " · Final exam week" : ""}` : "This topic has no class date yet."));
+        entry.date ? `Week ${entry.week}${weekly && entry.weekEnd ? ` · ${weekdayDate(entry.date)} – ${weekdayDate(entry.weekEnd)}` : ""}${sessionLabel(index) ? ` · ${sessionLabel(index)}` : ""}${entry.isFinals ? " · Final exam week" : ""}` : "This topic has no class date yet."));
 
       if (entry.manual) {
         const date = el("input", { type: "date", id: "detail-date", "data-focus-key": "detail-date" });
@@ -609,7 +622,8 @@
         const shift = el("button", { type: "button", class: "btn btn-small", "data-focus-key": "shift" }, "Shift topics later from here");
         shift.addEventListener("click", () => {
           const result = send({ op: "shift", index });
-          report(result, result.overflow ? "Topics shifted one class later. The last topic became an unscheduled topic." : "Topics shifted one class later. This class is now empty.");
+          const moved = result.session === "lab" ? "Lab topics shifted one lab later." : (result.session === "lecture" ? "Lecture topics shifted one lecture later." : "Topics shifted one class later.");
+          report(result, `${moved} ${result.overflow ? "The last topic became an unscheduled topic." : "This class is now empty."}`);
         });
         buttons.append(shift);
       }
@@ -624,7 +638,9 @@
       }
       region.appendChild(buttons);
       if (entry.date && !entry.noClass) {
-        region.appendChild(el("p", { class: "ws-hint" }, "Shift is for an unplanned closure such as a snow day: this class is emptied and every later topic moves to the next class."));
+        region.appendChild(el("p", { class: "ws-hint" }, state.snap.splitsByDay && sessionLabel(index)
+          ? `Shift is for an unplanned closure such as a snow day: this ${sessionLabel(index).toLowerCase()} is emptied and every later ${sessionLabel(index).toLowerCase()} topic moves to the next ${sessionLabel(index).toLowerCase()}. ${sessionLabel(index) === "Lab" ? "Lecture" : "Lab"} topics stay where they are.`
+          : "Shift is for an unplanned closure such as a snow day: this class is emptied and every later topic moves to the next class."));
       }
       const add = el("button", { type: "button", class: "btn btn-small", "data-focus-key": "add-row" }, "Add an unscheduled topic");
       add.addEventListener("click", () => {
@@ -651,8 +667,9 @@
 
   /* ---------- Reuse last term's schedule ---------- */
 
-  function sourceTopics(oldEntries) {
+  function sourceTopics(oldEntries, sessions) {
     return oldEntries
+      .map((entry, index) => Object.assign({}, entry, { session: (sessions && sessions[index]) || "" }))
       .filter((entry) => !entry.noClass && hasContent(entry))
       .sort((a, b) => (a.date && b.date ? a.date.localeCompare(b.date) : (a.date ? -1 : (b.date ? 1 : 0))));
   }
@@ -668,10 +685,14 @@
     });
   }
 
+  function keepsLabApart() {
+    return Boolean(state.reuse.splitsByDay && state.snap.splitsByDay);
+  }
+
   function computePlan() {
     const reuse = state.reuse;
     const targets = entries().map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.date && !entry.noClass);
-    const sources = sourceTopics(reuse.entries);
+    const sources = sourceTopics(reuse.entries, reuse.sessions);
     const pairs = [];
     const leftovers = [];
 
@@ -693,16 +714,22 @@
       const useFinals = finalsSources.length && finalsTargets.length;
       const regularSources = useFinals ? sources.filter((entry) => !entry.isFinals) : sources;
       const regularTargets = useFinals ? targets.filter(({ entry }) => !entry.isFinals) : targets;
-      regularSources.forEach((source, i) => {
-        if (i < regularTargets.length) pairs.push({ source, target: regularTargets[i] });
+      const place = (from, to) => from.forEach((source, i) => {
+        if (i < to.length) pairs.push({ source, target: to[i] });
         else leftovers.push(source);
       });
-      if (useFinals) {
-        finalsSources.forEach((source, i) => {
-          if (i < finalsTargets.length) pairs.push({ source, target: finalsTargets[i] });
-          else leftovers.push(source);
-        });
-      }
+      /* When both terms keep lecture and lab on their own days, lab topics go to labs and the rest to lectures. */
+      const placeByClass = (from, to) => {
+        if (!keepsLabApart()) {
+          place(from, to);
+          return;
+        }
+        const isLab = ({ index }) => sessionLabel(index) === "Lab";
+        place(from.filter((source) => source.session !== "Lab"), to.filter((target) => !isLab(target)));
+        place(from.filter((source) => source.session === "Lab"), to.filter(isLab));
+      };
+      placeByClass(regularSources, regularTargets);
+      if (useFinals) placeByClass(finalsSources, finalsTargets);
     }
     const used = new Set(pairs.map((pair) => pair.target.index));
     const open = targets.filter((target) => !used.has(target.index));
@@ -758,6 +785,10 @@
       body.appendChild(el("div", { class: "field-check" }, keep, el("label", { for: "reuse-finals" }, "Keep final exam week topics in final exam week")));
     }
 
+    if (reuse.mode === "order" && keepsLabApart()) {
+      body.appendChild(el("p", { class: "ws-hint" }, "Lecture topics go to lecture days, and lab topics go to lab days."));
+    }
+
     const plan = computePlan();
     body.appendChild(el("div", { class: "ws-table-wrap ws-preview", role: "region", "aria-label": "Preview of placed topics", tabindex: "0" },
       el("table", { class: "ws-list" },
@@ -811,7 +842,7 @@
         renderReuse();
         return;
       }
-      state.reuse = { label: result.label || file.name, entries: result.entries, mode: "order", keepFinals: true, error: "" };
+      state.reuse = { label: result.label || file.name, entries: result.entries, sessions: result.sessions, splitsByDay: result.splitsByDay, mode: "order", keepFinals: true, error: "" };
       renderReuse();
       announce(`Read ${usable} topics from ${file.name}. Review the preview.`);
     });
@@ -976,6 +1007,15 @@
     return from && to ? `${from}–${to}` : (from || "no time set");
   }
 
+  /* "9:00 a.m.–9:50 a.m., room 1-405", for lecture and lab when they are separate; "" when nothing is entered. */
+  function meetingText(course) {
+    const one = (start, end, room) => [start || end ? timeRange(start, end) : "", room ? `room ${room}` : ""].filter(Boolean).join(", ");
+    const lecture = one(course.startTime, course.endTime, course.location);
+    if (!course.separateLab) return lecture;
+    const lab = one(course.labStartTime, course.labEndTime, course.labLocation);
+    return [lecture && `lecture ${lecture}`, lab && `lab ${lab}`].filter(Boolean).join("; ");
+  }
+
   /* Class time and room often change from one term to the next; dates alone are not enough. */
   function meetingFields() {
     const course = state.snap.course;
@@ -996,18 +1036,30 @@
     start.value = course.startTime || "";
     end.value = course.endTime || "";
     room.value = course.location || "";
+    const labStart = el("input", { type: "time", id: "shift-lab-start-time" });
+    const labEnd = el("input", { type: "time", id: "shift-lab-end-time" });
+    const labRoom = el("input", { type: "text", id: "shift-lab-room", autocomplete: "off" });
+    labStart.value = course.labStartTime || "";
+    labEnd.value = course.labEndTime || "";
+    labRoom.value = course.labLocation || "";
+    const separate = course.separateLab;
     const status = el("p", { class: "ws-hint", id: "shift-meeting-status", "aria-live": "polite" });
     const save = () => {
-      const result = send({ op: "setMeeting", startTime: start.value, endTime: end.value, location: room.value.trim() });
-      if (result.ok) status.textContent = `Saved: ${timeRange(start.value, end.value)}${room.value.trim() ? `, room ${room.value.trim()}` : ""}.`;
+      const op = { op: "setMeeting", startTime: start.value, endTime: end.value, location: room.value.trim() };
+      if (separate) Object.assign(op, { labStartTime: labStart.value, labEndTime: labEnd.value, labLocation: labRoom.value.trim() });
+      const result = send(op);
+      if (result.ok) status.textContent = `Saved: ${meetingText(state.snap.course)}.`;
     };
-    start.addEventListener("change", save);
-    end.addEventListener("change", save);
-    room.addEventListener("change", save);
-    fields.appendChild(el("div", { class: "ws-meeting-row" },
-      el("div", null, el("label", { for: "shift-start-time" }, "Start time"), start),
-      el("div", null, el("label", { for: "shift-end-time" }, "End time"), end),
-      el("div", null, el("label", { for: "shift-room" }, "Room"), room)));
+    [start, end, room, labStart, labEnd, labRoom].forEach((input) => input.addEventListener("change", save));
+    const row = (name, [startInput, endInput, roomInput]) => {
+      const label = (text) => (name ? `${name} ${text.toLowerCase()}` : text);
+      return el("div", { class: "ws-meeting-row" },
+        el("div", null, el("label", { for: startInput.id }, label("Start time")), startInput),
+        el("div", null, el("label", { for: endInput.id }, label("End time")), endInput),
+        el("div", null, el("label", { for: roomInput.id }, label("Room")), roomInput));
+    };
+    fields.appendChild(row(separate ? "Lecture" : "", [start, end, room]));
+    if (separate) fields.appendChild(row("Lab", [labStart, labEnd, labRoom]));
     fields.appendChild(status);
     return fields;
   }
@@ -1083,7 +1135,7 @@
     const parts = [`Moved ${result.moved} date${result.moved === 1 ? "" : "s"} ${days > 0 ? "later" : "earlier"} by ${Math.abs(days)} days.`];
     const course = state.snap.course;
     if (course.modality !== "online" || course.startTime) {
-      parts.push(`Class time: ${timeRange(course.startTime, course.endTime)}${course.location ? `, room ${course.location}` : ""}.`);
+      parts.push(`Class time: ${meetingText(course) || "no time set"}.`);
     }
     if (result.replacedClosures) parts.push(`Added ${result.closuresAdded} college no-class date${result.closuresAdded === 1 ? "" : "s"}.`);
     const warnings = [];
@@ -1095,9 +1147,7 @@
 
   function openShift() {
     if (!state.snap) return;
-    const course = state.snap.course;
-    const savedTime = course.startTime || course.endTime ? timeRange(course.startTime, course.endTime) : "";
-    const originalMeeting = [savedTime, course.location ? `room ${course.location}` : ""].filter(Boolean).join(", ");
+    const originalMeeting = meetingText(state.snap.course);
     state.shift = Object.assign({ replaceClosures: true, originalMeeting }, shiftDefaults());
     renderShift();
     const dialog = document.getElementById("shift-dialog");

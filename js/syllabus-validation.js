@@ -20,7 +20,7 @@ window.SCTCC = window.SCTCC || {};
   const GROUPS = [
     [/^(course\.(prefix|number|title|term|year)|meta\.)/, "editor-course"],
     [/^instructor\./, "editor-instructor"],
-    [/^course\.(credits|modality|modalityNote|onlineFormat|releaseDay|releaseTime|meetingPattern|location|startDate|endDate|dropDate|withdrawalDate|prerequisites|corequisites)/, "editor-schedule"],
+    [/^course\.(credits|modality|modalityNote|onlineFormat|releaseDay|releaseTime|meetingPattern|separateLab|labPattern|location|startDate|endDate|dropDate|withdrawalDate|prerequisites|corequisites)/, "editor-schedule"],
     [/^course\.courseLogin/, "editor-first-week"],
     [/^course\.(description|outcomes|mnTransferGoal|catalogId)/, "editor-description"],
     [/^materials\./, "editor-materials"],
@@ -80,6 +80,14 @@ window.SCTCC = window.SCTCC || {};
     "Start time": "course.meetingPattern.startTime",
     "End time": "course.meetingPattern.endTime",
     "Room number": "course.location",
+    "Lecture meeting days": "course.meetingPattern.days",
+    "Lecture start time": "course.meetingPattern.startTime",
+    "Lecture end time": "course.meetingPattern.endTime",
+    "Lecture room number": "course.location",
+    "Lab meeting days": "course.labPattern.days",
+    "Lab start time": "course.labPattern.startTime",
+    "Lab end time": "course.labPattern.endTime",
+    "Lab room number": "course.labPattern.location",
     "Begin date": "course.startDate",
     "End date": "course.endDate",
     "Drop date": "course.dropDate",
@@ -362,6 +370,7 @@ window.SCTCC = window.SCTCC || {};
       errors.push(finding(`“${instructorEmail}” is not a complete email address.`, "instructor.email"));
     }
     checkDates(data.course, errors);
+    SCTCC.calendar.meetingProblems(data.course).forEach((problem) => warnings.push(finding(problem.message, problem.path)));
     scanPlaceholders(data, "", errors);
 
     const categories = SCTCC.grading.summarizeCategories(data.grading);

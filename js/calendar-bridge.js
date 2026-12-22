@@ -70,8 +70,13 @@ window.SCTCC = window.SCTCC || {};
         term: course.term, year: course.year,
         startDate: course.startDate, endDate: course.endDate,
         location: course.location, modality: course.modality,
-        meetingDays: course.meetingPattern.days, startTime: course.meetingPattern.startTime, endTime: course.meetingPattern.endTime
+        meetingDays: course.meetingPattern.days, startTime: course.meetingPattern.startTime, endTime: course.meetingPattern.endTime,
+        separateLab: settings.separateLab, classDays: settings.meetingDays,
+        labDays: course.labPattern.days, labStartTime: course.labPattern.startTime, labEndTime: course.labPattern.endTime,
+        labLocation: course.labPattern.location
       },
+      sessions: syllabus.calendar.entries.map((entry) => SCTCC.calendar.sessionLabel(syllabus, entry)),
+      splitsByDay: SCTCC.calendar.splitsByDay(syllabus),
       calendar: syllabus.calendar,
       term: term ? { term: term.term, year: term.year, startDate: term.startDate, endDate: term.endDate, finalsStart: term.finalsStart, finalsEnd: term.finalsEnd, noClassDates: term.noClassDates || [] } : null,
       settingsErrors: check.errors,
@@ -109,9 +114,9 @@ window.SCTCC = window.SCTCC || {};
 
     shift(op) {
       if (!entryAt(op.index)) return { ok: false, message: "That calendar row no longer exists." };
-      const result = SCTCC.calendar.shiftContentLater(data().calendar.entries, op.index);
+      const result = SCTCC.calendar.shiftContentLater(data(), op.index);
       renumber();
-      return { ok: true, overflow: Boolean(result.overflow) };
+      return { ok: true, overflow: Boolean(result.overflow), session: result.session };
     },
 
     generate() {
@@ -126,7 +131,12 @@ window.SCTCC = window.SCTCC || {};
     /* The course meeting days (Credits, modality, dates, and requisites), which the calendar follows. */
     setMeetingDays(op) {
       const days = (Array.isArray(op.days) ? op.days : []).filter((day) => SCTCC.calendar.DAY_NAMES.includes(day));
-      const pattern = data().course.meetingPattern;
+      const course = data().course;
+      if (op.which === "lab") {
+        course.labPattern.days = days.slice();
+        return { ok: true };
+      }
+      const pattern = course.meetingPattern;
       pattern.days = days.slice();
       pattern.meetingsPerWeek = days.length;
       return { ok: true };
@@ -226,6 +236,9 @@ window.SCTCC = window.SCTCC || {};
       if ("startTime" in op) course.meetingPattern.startTime = time(op.startTime);
       if ("endTime" in op) course.meetingPattern.endTime = time(op.endTime);
       if ("location" in op) course.location = text(op.location).slice(0, 60);
+      if ("labStartTime" in op) course.labPattern.startTime = time(op.labStartTime);
+      if ("labEndTime" in op) course.labPattern.endTime = time(op.labEndTime);
+      if ("labLocation" in op) course.labPattern.location = text(op.labLocation).slice(0, 60);
       return { ok: true };
     },
 
@@ -243,7 +256,9 @@ window.SCTCC = window.SCTCC || {};
       return {
         ok: true,
         label: [course.prefix, course.number, course.title].filter(Boolean).join(" ") + (course.term ? ` (${course.term} ${course.year})` : ""),
-        entries: result.data.calendar.entries
+        entries: result.data.calendar.entries,
+        sessions: result.data.calendar.entries.map((entry) => SCTCC.calendar.sessionLabel(result.data, entry)),
+        splitsByDay: SCTCC.calendar.splitsByDay(result.data)
       };
     },
 
