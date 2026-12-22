@@ -57,6 +57,41 @@ async function exists(path) {
   }
 }
 
+/*
+ * Scheduled versions: a change published before its effective date is kept in its own file
+ * ("scheduled": [{ file, version, effectiveDate }] on a section or a dataVersions entry), and
+ * the builder uses it from that date on. Returns the entries that are objects.
+ */
+function scheduledOf(entry) {
+  return entry && Array.isArray(entry.scheduled) ? entry.scheduled.filter((item) => item && typeof item === "object") : [];
+}
+
+/* Check the shape of a "scheduled" list; returns the file names that exist. */
+async function checkScheduledList(manifestFile, label, entry, extension) {
+  const usable = [];
+  if (entry.scheduled === undefined) return usable;
+  if (!Array.isArray(entry.scheduled)) {
+    report("error", manifestFile, 1, `${label}: "scheduled" must be a list.`);
+    return usable;
+  }
+  const dates = new Set();
+  for (const item of entry.scheduled) {
+    if (!item || typeof item !== "object") { report("error", manifestFile, 1, `${label}: a scheduled version is not an object.`); continue; }
+    const pattern = extension === ".json" ? /^[a-z0-9][a-z0-9-]*\.json$/ : /^[a-z0-9][a-z0-9-]*\.html$/;
+    if (!pattern.test(item.file || "")) { report("error", manifestFile, 1, `${label}: scheduled file "${item.file || ""}" must be lowercase letters, numbers, and hyphens ending in ${extension}.`); continue; }
+    if (!isRealDate(item.effectiveDate)) report("error", manifestFile, 1, `${label}: scheduled version ${item.file} needs an effectiveDate like 2027-01-04.`);
+    else if (dates.has(item.effectiveDate)) report("error", manifestFile, 1, `${label}: two scheduled versions take effect ${item.effectiveDate}; keep one.`);
+    else dates.add(item.effectiveDate);
+    if (!item.version) report("error", manifestFile, 1, `${label}: scheduled version ${item.file} has no "version".`);
+    if (isRealDate(item.effectiveDate) && isRealDate(entry.effectiveDate) && item.effectiveDate <= entry.effectiveDate) {
+      report("warning", manifestFile, 1, `${label}: scheduled version ${item.file} takes effect ${item.effectiveDate}, not after the current version (${entry.effectiveDate}).`);
+    }
+    if (!(await exists(join(CONTENT, item.file)))) { report("error", manifestFile, 1, `${label}: scheduled file content/${item.file} does not exist. Upload it together with content-manifest.json.`); continue; }
+    usable.push(item.file);
+  }
+  return usable;
+}
+
 /* ---------- One content fragment ---------- */
 
 function checkFragment(file, text, extraTags = new Set()) {
@@ -324,6 +359,10 @@ async function checkManifest() {
     if (placements.size && !placements.has(section.placement)) report("error", file, 1, `Section "${label}": unknown placement "${section.placement}".`);
     if (!section.title) report("warning", file, 1, `Section "${label}" has no title.`);
     if (!section.required && !section.optionalKey) report("warning", file, 1, `Optional section "${label}" has no optionalKey, so instructors cannot turn it on.`);
+    (await checkScheduledList(file, `Section "${label}"`, section, ".html")).forEach((name) => files.add(name));
+  }
+  for (const [name, entry] of Object.entries(manifest.dataVersions || {})) {
+    if (entry && typeof entry === "object") await checkScheduledList(file, `dataVersions ${name}`, entry, ".json");
   }
   for (const section of manifest.sections) {
     if (!section.placeholderFile) continue;
@@ -340,9 +379,19 @@ async function checkManifest() {
   if (manifest.academicCalendarFile && !(await exists(join(CONTENT, manifest.academicCalendarFile)))) {
     report("error", file, 1, `academicCalendarFile content/${manifest.academicCalendarFile} does not exist.`);
   }
-  const onDisk = (await readdir(CONTENT)).filter((name) => name.endsWith(".html"));
+  for (const entry of Object.values(manifest.dataVersions || {})) scheduledOf(entry).forEach((item) => files.add(item.file));
+  const SCHEDULED_NAME = /-effective-\d{4}-\d{2}-\d{2}(-\d+)?\.(html|json)$/;
+  const publishedScheduled = new Set((Array.isArray(manifest.history) ? manifest.history : []).map((entry) => entry && entry.scheduledFile).filter(Boolean));
+  const onDisk = (await readdir(CONTENT)).filter((name) => name.endsWith(".html") || SCHEDULED_NAME.test(name));
   onDisk.filter((name) => !files.has(name)).forEach((name) => {
-    report("warning", join(CONTENT, name), 1, "This file is not listed in content-manifest.json, so the builder never shows it.");
+    if (!SCHEDULED_NAME.test(name)) {
+      report("warning", join(CONTENT, name), 1, "This file is not listed in content-manifest.json, so the builder never shows it.");
+    } else if (publishedScheduled.has(name)) {
+      report("warning", join(CONTENT, name), 1, "This scheduled version has been replaced by a later change and is no longer used. It can be deleted.");
+    } else {
+      /* A scheduled version uploaded without its manifest would never take effect. */
+      report("error", join(CONTENT, name), 1, "This scheduled version is not listed in content-manifest.json, so it would never take effect. Upload the content-manifest.json the College Content Editor downloaded together with this file.");
+    }
   });
   return manifest;
 }
@@ -371,7 +420,18 @@ async function checkVersions(manifest) {
     }
     if (section.effectiveDate !== undefined && !isRealDate(section.effectiveDate)) report("error", file, 1, `Section "${section.id}": effectiveDate "${section.effectiveDate}" should be a date like 2027-01-04.`);
     if (fileEffective && fileEffective !== (section.effectiveDate || "")) report("error", path, 1, `EFFECTIVE in this file is ${fileEffective}, but content-manifest.json lists ${section.effectiveDate || "none"} for "${section.id}".`);
-    recorded.set(section.file, { version: section.version || "", effectiveDate: section.effectiveDate || "" });
+    const versions = [section.version || ""];
+    for (const item of scheduledOf(section)) {
+      const scheduledPath = join(CONTENT, item.file || "");
+      if (!item.file || !(await exists(scheduledPath))) continue;
+      const scheduledHeader = (/^\s*<!--([\s\S]*?)-->/.exec(await readFile(scheduledPath, "utf8")) || [])[1] || "";
+      const scheduledVersion = (/^\s*VERSION:\s*(\S+)/m.exec(scheduledHeader) || [])[1] || "";
+      const scheduledEffective = (/^\s*EFFECTIVE:\s*(\S+)/m.exec(scheduledHeader) || [])[1] || "";
+      if (scheduledVersion !== (item.version || "")) report("error", scheduledPath, 1, `VERSION in this file is ${scheduledVersion || "missing"}, but content-manifest.json lists ${item.version || "none"} for this scheduled version of "${section.id}".`);
+      if (scheduledEffective && scheduledEffective !== (item.effectiveDate || "")) report("error", scheduledPath, 1, `EFFECTIVE in this file is ${scheduledEffective}, but content-manifest.json lists ${item.effectiveDate || "none"} for this scheduled version of "${section.id}".`);
+      versions.push(item.version || "");
+    }
+    recorded.set(section.file, { version: section.version || "", effectiveDate: section.effectiveDate || "", versions });
   }
 
   const dataFiles = [manifest.academicCalendarFile, manifest.aiPracticesFile].filter(Boolean);
@@ -391,7 +451,17 @@ async function checkVersions(manifest) {
     }
     if (entry.effectiveDate !== undefined && !isRealDate(entry.effectiveDate)) report("error", file, 1, `dataVersions ${name}: effectiveDate "${entry.effectiveDate}" should be a date like 2027-01-04.`);
     if (data.effectiveDate && data.effectiveDate !== (entry.effectiveDate || "")) report("error", path, 1, `"effectiveDate" in this file is ${data.effectiveDate}, but content-manifest.json lists ${entry.effectiveDate || "none"}.`);
-    recorded.set(name, { version: entry.version, effectiveDate: entry.effectiveDate || "" });
+    const versions = [entry.version];
+    for (const item of scheduledOf(entry)) {
+      const scheduledPath = join(CONTENT, item.file || "");
+      if (!item.file || !(await exists(scheduledPath))) continue;
+      let scheduledData;
+      try { scheduledData = JSON.parse(await readFile(scheduledPath, "utf8")); } catch { report("error", scheduledPath, 1, "This scheduled version is not valid JSON."); continue; }
+      if ((scheduledData.version || "") !== (item.version || "")) report("error", scheduledPath, 1, `"version" in this file is ${scheduledData.version || "missing"}, but content-manifest.json lists ${item.version || "none"} for this scheduled version.`);
+      if (scheduledData.effectiveDate && scheduledData.effectiveDate !== (item.effectiveDate || "")) report("error", scheduledPath, 1, `"effectiveDate" in this file is ${scheduledData.effectiveDate}, but content-manifest.json lists ${item.effectiveDate || "none"}.`);
+      versions.push(item.version || "");
+    }
+    recorded.set(name, { version: entry.version, effectiveDate: entry.effectiveDate || "", versions });
   }
 
   if (manifest.history === undefined) return;
@@ -412,7 +482,8 @@ async function checkVersions(manifest) {
   });
   newest.forEach((entry, name) => {
     const current = recorded.get(name);
-    if (current.version !== entry.version) report("error", file, 1, `The newest history entry for ${name} is version ${entry.version}, but the file's version is ${current.version}.`);
+    /* The newest change is either the version in the file or a scheduled version waiting for its date. */
+    if (!current.versions.includes(entry.version)) report("error", file, 1, `The newest history entry for ${name} is version ${entry.version}, but the file's version is ${current.version}${current.versions.length > 1 ? ` and its scheduled versions are ${current.versions.slice(1).join(", ")}` : ""}.`);
   });
   if (manifest.history.length && manifest.history[0].contentVersion !== manifest.contentVersion) {
     report("warning", file, 1, `contentVersion is ${manifest.contentVersion}, but the newest history entry says ${manifest.history[0].contentVersion}.`);
@@ -489,6 +560,21 @@ if (manifest) {
       continue;
     }
     if (section.file && await exists(path)) checkFragment(path, await readFile(path, "utf8"));
+  }
+  /* Scheduled versions get the same checks as the files they will replace. */
+  for (const section of manifest.sections) {
+    for (const item of scheduledOf(section)) {
+      const path = join(CONTENT, item.file || "");
+      if (/^[a-z0-9][a-z0-9-]*\.html$/.test(item.file || "") && await exists(path)) checkFragment(path, await readFile(path, "utf8"));
+    }
+  }
+  const dataChecks = [[manifest.academicCalendarFile, checkAcademicCalendar], [manifest.aiPracticesFile, checkAiPractices]];
+  for (const [name, check] of dataChecks) {
+    if (!name) continue;
+    for (const item of scheduledOf((manifest.dataVersions || {})[name])) {
+      const path = join(CONTENT, item.file || "");
+      if (/^[a-z0-9][a-z0-9-]*\.json$/.test(item.file || "") && await exists(path)) check(path, await readFile(path, "utf8"));
+    }
   }
   for (const key of FAQ_KEYS) {
     if (!manifest[key]) continue;

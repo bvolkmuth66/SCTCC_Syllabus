@@ -35,6 +35,8 @@
     source: null,          /* fromHtml() of the current file */
     original: "",          /* the current wording as plain text */
     fileText: "",          /* the current file, as it is in the repository */
+    loadedFile: "",        /* the file in effect today: the section's own file, or a scheduled version that has arrived */
+    pendingNow: false,     /* the section is still waiting for its first college statement */
     sentText: null,        /* the wording last sent, to tell unsent edits apart */
     reviewerFile: null,    /* the updated file a reviewer can download */
     data: null,            /* dates and lists: the data being edited */
@@ -113,6 +115,8 @@
    * manifest versions differ, so the manifest can't be left out.
    */
   function versionInfo(section) {
+    const effect = effectFor(section);
+    if (effect.scheduled) return { version: effect.version, effectiveDate: effect.effectiveDate };
     const manifest = state.manifest || {};
     if (section.kind) {
       const entry = (manifest.dataVersions || {})[section.file] || {};
@@ -121,6 +125,29 @@
     }
     const header = state.source ? state.source.header : "";
     return { version: section.version || headerValue(header, "VERSION"), effectiveDate: section.effectiveDate || headerValue(header, "EFFECTIVE") };
+  }
+
+  /*
+   * Changes wait for their effective date. A change published before its date is saved as a
+   * scheduled version in its own file (content-manifest.json "scheduled"), and the builder
+   * keeps using the prior version until the date arrives. This page works the same way:
+   * it starts from the version in effect today.
+   */
+  const DATA_FILE = /^[a-z0-9][a-z0-9-]*\.json$/;
+  function manifestEntryFor(section) {
+    if (!section.kind) return section;
+    const entry = ((state.manifest && state.manifest.dataVersions) || {})[section.file] || {};
+    return { ...entry, file: section.file };
+  }
+
+  function effectFor(section) {
+    return window.SCTCC.contentLoader.versionInEffect(manifestEntryFor(section), today(), section.kind ? DATA_FILE : undefined);
+  }
+
+  /* The file a scheduled version is saved in: the section's file name with its effective version. */
+  function scheduledFileName(file, version) {
+    const dot = file.lastIndexOf(".");
+    return `${file.slice(0, dot)}-effective-${version.replace(/\./g, "-")}${file.slice(dot)}`;
   }
 
   function historyFor(file) {
@@ -140,6 +167,11 @@
     const rows = [["Version", info.version
       ? `${info.version}${info.effectiveDate ? `, effective ${formatDate(info.effectiveDate)}` : ""}`
       : "Not recorded"]];
+    const waiting = effectFor(section).waiting;
+    if (waiting.length) {
+      rows.push(["Coming changes", el("ul", { class: "ce-history" }, waiting.map((item) => el("li", null,
+        `Version ${item.version || "not recorded"}, takes effect ${formatDate(item.effectiveDate)}. Until then syllabi use the version above, which is what you are editing; a change you send now doesn’t include it.`)))]);
+    }
     const recent = historyFor(section.file).slice(0, 3);
     if (recent.length) {
       rows.push(["Recent changes", el("ul", { class: "ce-history" }, recent.map((entry) => el("li", null,
@@ -191,8 +223,11 @@
       $("ce-step3").hidden = true;
       return false;
     }
+    const effect = effectFor(section);
+    state.loadedFile = effect.file;
+    state.pendingNow = Boolean(section.pending && !effect.scheduled);
     try {
-      state.fileText = await fetchText(section.file);
+      state.fileText = await fetchText(effect.file);
       if (section.kind) state.dataOriginal = JSON.parse(state.fileText);
     } catch (error) {
       $("ce-section-info").replaceChildren(el("p", { class: "ce-notice ce-error", role: "alert" }, `The current ${section.kind ? "version" : "wording"} of ${section.title} could not be loaded. Reload the page and try again.`));
@@ -223,7 +258,7 @@
      * A pending section with a placeholder (the AI policy) starts with the placeholder text,
      * so the owner sees what instructors see now and replaces it with the approved wording.
      */
-    if (section.pending && section.placeholderFile) {
+    if (state.pendingNow && section.placeholderFile) {
       try {
         state.placeholder = contentText.fromHtml(await fetchText(section.placeholderFile)).text;
       } catch (error) { state.placeholder = ""; }
@@ -251,8 +286,8 @@
     ];
     const info = el("dl", { class: "ce-facts" }, rows.flatMap(([term, value]) => [el("dt", null, term), el("dd", null, value)]));
     const notes = [];
-    if (section.pending && state.placeholder) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. The box below starts with the placeholder that instructors see in their editing preview now (written by an AI, never shown to students). Replace it with the approved wording and send it; the reviewer adds it to the syllabus, and the placeholder goes away."));
-    else if (section.pending) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. Type the approved wording below and send it; the reviewer will add it to the syllabus."));
+    if (state.pendingNow && state.placeholder) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. The box below starts with the placeholder that instructors see in their editing preview now (written by an AI, never shown to students). Replace it with the approved wording and send it; the reviewer adds it to the syllabus, and the placeholder goes away."));
+    else if (state.pendingNow) notes.push(el("p", { class: "ce-notice" }, "This section is waiting for its first college statement. Type the approved wording below and send it; the reviewer will add it to the syllabus."));
     if (state.source.fields.length) notes.push(el("p", { class: "ce-notice" }, `This section has ${state.source.fields.length === 1 ? "a fill-in" : "fill-ins"} that each instructor’s syllabus supplies: ${state.source.fields.map((field) => `{${field.label}}`).join(", ")}. Keep ${state.source.fields.length === 1 ? "it" : "them"} where ${state.source.fields.length === 1 ? "it is" : "they are"}.`));
     $("ce-section-info").replaceChildren(info, ...notes);
   }
@@ -950,7 +985,7 @@
     if (!parsed.effectiveDate) {
       notes.push(el("p", { class: "ce-label-warning" }, "The change has no effective date. Ask the sender, then enter it under Effective date in step 3."));
     } else if (parsed.effectiveDate > today()) {
-      notes.push(el("p", null, `Effective ${formatDate(parsed.effectiveDate)}: merge the pull request on or after that date, so syllabi made before then keep the current version.`));
+      notes.push(el("p", null, `Effective ${formatDate(parsed.effectiveDate)}: the change waits for that date by itself. The section file downloads as a scheduled version, and syllabi keep the current wording until ${formatDate(parsed.effectiveDate)}, so you can merge the pull request as soon as it is approved.`));
     }
     return notes;
   }
@@ -962,7 +997,7 @@
     if (!show) $("ce-aasc-result").hidden = true;
   }
 
-  const DOWNLOAD_STEPS = "If this section needs AASC review, choose Prepare for AASC review (Word) first, and publish after AASC approves. To publish, choose Download the updated section file and Download the updated content-manifest.json. On GitHub, open the content folder, choose Add file → Upload files, upload both files together, and create a pull request. The content check fails if the manifest is left out. Any edits you make above, including the effective date, are included in the downloads.";
+  const DOWNLOAD_STEPS = "If this section needs AASC review, choose Prepare for AASC review (Word) first, and publish after AASC approves. To publish, choose Download the updated section file and Download the updated content-manifest.json. On GitHub, open the content folder, choose Add file → Upload files, upload both files together, and create a pull request. The content check fails if the manifest is left out. Any edits you make above, including the effective date, are included in the downloads. A change with a future effective date downloads as a scheduled version (its file name ends in -effective- and the date); syllabi keep the current wording until that date, so merge it whenever it is approved.";
 
   async function openSubmission() {
     const result = $("ce-reviewer-result");
@@ -1005,7 +1040,7 @@
       state.reviewerFile = { name: section.file };
       showDownloads(true);
       messages.push(el("p", null, DOWNLOAD_STEPS));
-      if (section.pending) messages.push(el("p", null, "This section was waiting for its first college statement. The updated content-manifest.json no longer marks it pending, so the new wording appears once the pull request is merged."));
+      if (state.pendingNow) messages.push(el("p", null, "This section was waiting for its first college statement. The updated content-manifest.json no longer marks it pending, so the new wording appears once the pull request is merged and its effective date has arrived."));
     }
     showResult(result, messages, errors.length > 0 || damaged);
     $("ce-step3-title").scrollIntoView({ block: "start" });
@@ -1068,13 +1103,20 @@
     const effectiveDate = $("ce-effective").value;
     if (!isRealDate(effectiveDate)) return null;
     const info = versionInfo(state.section);
-    const used = [info.version, ...historyFor(state.section.file).map((entry) => entry.version)].filter(Boolean);
+    const entry = manifestEntryFor(state.section);
+    const used = [info.version, entry.version, ...(Array.isArray(entry.scheduled) ? entry.scheduled.map((item) => item && item.version) : []),
+      ...historyFor(state.section.file).map((item) => item.version)].filter(Boolean);
     const name = $("ce-name").value.trim();
     const title = $("ce-title").value.trim();
+    const version = nextVersion(effectiveDate, used);
+    const scheduled = effectiveDate > today();
     return {
       date: today(),
       effectiveDate,
-      version: nextVersion(effectiveDate, used),
+      version,
+      /* A future effective date: a scheduled version in its own file; the current file is left as it is. */
+      scheduled,
+      file: scheduled ? scheduledFileName(state.section.file, version) : state.section.file,
       editedBy: [name, title].filter(Boolean).join(", "),
       summary: $("ce-reason").value.trim().replace(/\s+/g, " ")
     };
@@ -1110,17 +1152,41 @@
       }
       const by = [$("ce-name").value.trim(), $("ce-title").value.trim()].filter(Boolean).join(", ");
       const built = contentText.toFile(state.original, state.source, { date: reviewed, reviewedBy: by || "not recorded" });
-      downloadText(state.section.file, built.file, "text/html;charset=utf-8");
+      downloadText(state.loadedFile || state.section.file, built.file, "text/html;charset=utf-8");
       return;
     }
     const details = readyToDownload();
     if (!details) return;
     if (isData()) {
-      downloadText(state.section.file, kindOf().toFile(state.data, details), "application/json;charset=utf-8");
+      downloadText(details.file, kindOf().toFile(state.data, details), "application/json;charset=utf-8");
       return;
     }
     const built = contentText.toFile($("ce-text").value, state.source, details);
-    downloadText(state.section.file, built.file, "text/html;charset=utf-8");
+    downloadText(details.file, built.file, "text/html;charset=utf-8");
+  }
+
+  /*
+   * Record a published version in a manifest entry (a section, or a dataVersions entry).
+   * Effective today or earlier: the entry's own file, version, and effective date change, and
+   * scheduled versions that have already arrived are dropped (the change was made to the
+   * wording in effect, so it replaces them). Effective later: a scheduled version is added
+   * (replacing one with the same date) and the entry is otherwise left as it is.
+   */
+  function recordVersion(entry, details) {
+    const scheduled = (Array.isArray(entry.scheduled) ? entry.scheduled : []).filter((item) => item && typeof item === "object");
+    if (details.scheduled) {
+      entry.scheduled = [...scheduled.filter((item) => item.effectiveDate !== details.effectiveDate),
+        { file: details.file, version: details.version, effectiveDate: details.effectiveDate }]
+        .sort((a, b) => String(a.effectiveDate).localeCompare(String(b.effectiveDate)));
+      return;
+    }
+    entry.version = details.version;
+    entry.effectiveDate = details.effectiveDate;
+    delete entry.pending;
+    delete entry.placeholderFile;
+    const later = scheduled.filter((item) => String(item.effectiveDate) > details.date);
+    if (later.length) entry.scheduled = later;
+    else delete entry.scheduled;
   }
 
   /* content-manifest.json with the new version, the effective date, and a history entry. */
@@ -1140,18 +1206,14 @@
     for (let n = 2; usedContentVersions.includes(contentVersion); n += 1) contentVersion = `${versionDate}-${n}`;
     manifest.contentVersion = contentVersion;
     manifest.lastUpdated = details.date;
+    let entry;
     if (state.section.kind) {
       manifest.dataVersions = manifest.dataVersions || {};
-      manifest.dataVersions[state.section.file] = { version: details.version, effectiveDate: details.effectiveDate };
+      entry = manifest.dataVersions[state.section.file] = manifest.dataVersions[state.section.file] || {};
     } else {
-      const entry = (manifest.sections || []).find((section) => section.file === state.section.file);
-      if (entry) {
-        entry.version = details.version;
-        entry.effectiveDate = details.effectiveDate;
-        delete entry.pending;
-        delete entry.placeholderFile;
-      }
+      entry = (manifest.sections || []).find((section) => section.file === state.section.file);
     }
+    if (entry) recordVersion(entry, details);
     const record = {
       contentVersion,
       published: details.date,
@@ -1162,6 +1224,7 @@
     };
     if (details.editedBy) record.editedBy = details.editedBy;
     if (details.summary) record.summary = details.summary;
+    if (details.scheduled) record.scheduledFile = details.file;
     manifest.history = [record, ...(manifest.history || [])];
     downloadText("content-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, "application/json;charset=utf-8");
   }

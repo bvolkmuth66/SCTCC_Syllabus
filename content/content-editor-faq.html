@@ -184,7 +184,7 @@
 
   <div class="faq" id="effective-date">
     <h3>What is the effective date?</h3>
-    <p>The first day your change should appear in syllabi. The reviewer publishes it on or after that date, so syllabi made before then keep the current wording. It is required for every change.</p>
+    <p>The first day your change should appear in syllabi. The change waits for that date by itself: the reviewer can publish it as soon as it is approved, and syllabi keep the current wording until the effective date, then switch to yours. It is required for every change.</p>
     <p>The effective date also becomes the section’s new version number, for example 2027.01.04.</p>
   </div>
 
@@ -211,7 +211,7 @@
 
   <div class="faq" id="when-published">
     <h3>When will my change appear in syllabi?</h3>
-    <p>After the reviewer publishes it, on or after your effective date. Instructors who open a syllabus made before the change see a notice listing the college sections that changed, and their next PDF uses the new wording.</p>
+    <p>On your effective date, once the reviewer has published it. A change published early waits for its date, and instructors see it listed under <strong>Coming changes</strong> until then. After the date, instructors who open a syllabus made before the change see a notice listing the college sections that changed, and their next PDF uses the new wording.</p>
   </div>
 
   <div class="faq" id="change-after-sending">
@@ -239,8 +239,9 @@
       <li>Choose <strong>Download the updated section file</strong> and <strong>Download the updated content-manifest.json</strong>.</li>
       <li>On GitHub, open the <code>content</code> folder and choose <strong>Add file</strong>, then <strong>Upload files</strong>.</li>
       <li>Upload both files together and create a pull request.</li>
-      <li>Merge it on or after the effective date.</li>
+      <li>Merge it once it is approved. You don’t need to wait for the effective date.</li>
     </ol>
+    <p>If the effective date is in the future, the section file downloads as a scheduled version, with <code>-effective-</code> and the date in its name (for example <code>pulse-app-effective-2027-01-04.html</code>). The current file stays as it is, and syllabi switch to the new wording on the effective date by themselves.</p>
     <p>The automatic content check fails if the manifest is left out. A review with no change needs only the section file.</p>
   </div>
 
