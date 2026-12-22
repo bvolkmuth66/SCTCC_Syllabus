@@ -240,6 +240,9 @@ def fill_reads_every_mntc_goal_area(browser, base):
     p.page.click("#catalog-dialog [data-fill-action=apply]")
     p.page.wait_for_timeout(300)
     assert p.page.input_value("#f-course-mnTransferGoal") == "6 and 7B"
+    p.page.wait_for_timeout(300)
+    sentence = p.page.inner_text("main")
+    assert "This course fulfills Goal 6 (Humanities and the Fine Arts) and Goal 7B (Race, Power, and Justice) of the Minnesota" in sentence, sentence
     p.close()
 
 

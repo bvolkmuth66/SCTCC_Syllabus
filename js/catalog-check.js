@@ -178,7 +178,29 @@ window.SCTCC = window.SCTCC || {};
     return Object.assign(base, { state: "ready", catalogCourse: entry, result: compare(course, entry) });
   }
 
+  /*
+   * The goal areas in the instructor's MnTC field ("6 and 8", "5, 7A and 8"), each
+   * with its name from content/mntc-goal-areas.json when there is one:
+   * [{ id: "6", name: "Humanities and the Fine Arts" }, { id: "8", name: "Global Perspective" }].
+   * Returns [] when the field has no goal number (for example "VI"), so the
+   * caller can show the instructor's text as typed.
+   */
+  function mntcGoals(text, names) {
+    const ids = [...new Set([...String(text || "").matchAll(/\b(10|[1-9])([AB])?\b/gi)].map((m) => m[1] + (m[2] || "").toUpperCase()))];
+    return ids.map((id) => ({ id, name: (names && names[id]) || "" }));
+  }
+
+  /* "Goal 6 (Humanities and the Fine Arts) and Goal 8 (Global Perspective)" */
+  function describeMntcGoals(text, names) {
+    const goals = mntcGoals(text, names);
+    if (!goals.length) return String(text || "").trim() ? `Goal ${String(text).trim()}` : "";
+    const parts = goals.map((goal) => `Goal ${goal.id}${goal.name ? ` (${goal.name})` : ""}`);
+    return parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  }
+
   window.SCTCC.catalog = Object.freeze({
+    mntcGoals,
+    describeMntcGoals,
     catalogIdForTerm,
     choices,
     resolve,

@@ -483,7 +483,7 @@ window.SCTCC = window.SCTCC || {};
       field("lines", "course.outcomes", "Student learning outcomes", { rows: 6, hint: "One outcome per line. They are shown as a bulleted list under the heading Student Learning Outcomes." }),
       fieldset("Minnesota Transfer Curriculum", [
         toggle("mnTransferGoal", "This course fulfills a MnTC goal area"),
-        field("text", "course.mnTransferGoal", "Goal area number", { narrow: true })
+        field("text", "course.mnTransferGoal", "Goal area number", { narrow: true, hint: "For example: 6, or 6 and 8, or 5 and 7A. The syllabus adds each goal’s name, such as Goal 6 (Humanities and the Fine Arts)." })
       ])
     ]);
   }

@@ -138,7 +138,8 @@ window.SCTCC = window.SCTCC || {};
     const goal = mnTransferGoal(entry.description);
     if (goal) {
       add({
-        id: "mntc", label: "MnTC goal area", catalog: `Goal ${goal}`, current: optional.mnTransferGoal && course.mnTransferGoal ? `Goal ${course.mnTransferGoal}` : "",
+        id: "mntc", label: "MnTC goal area", catalog: SCTCC.catalog.describeMntcGoals(goal, app.mntcGoalNames()),
+        current: optional.mnTransferGoal && course.mnTransferGoal ? SCTCC.catalog.describeMntcGoals(course.mnTransferGoal, app.mntcGoalNames()) : "",
         matches: () => same(course.mnTransferGoal, goal) && optional.mnTransferGoal,
         apply: (data) => { data.course.mnTransferGoal = goal; data.optionalSections.mnTransferGoal = true; }
       });
