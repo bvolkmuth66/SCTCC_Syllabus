@@ -63,12 +63,38 @@ check(status.result.outcomes.missing.length === 1 && status.result.outcomes.extr
 check(status.result.credits.status === "differs", "a changed credit breakdown differs");
 check(C.status({ ...course, number: "9999" }, index).state === "not-found", "an unknown course is not found");
 check(C.status({ ...course, prefix: "" }, index).state === "no-course", "no prefix means nothing to compare");
+check(Boolean(files["catalog-2026-27.json"].courses["ECHO 1600"]), "headings printed without spaces around the dash (ECHO 1600-Anatomy...) are read");
+
+/* MnTC goal areas read from catalog descriptions (js/catalog-fill.js) */
+window.SCTCC.dom = { el() {}, announce() {} };
+globalThis.SCTCC = window.SCTCC;
+new Function(read("js/catalog-fill.js"))();
+const goal = window.SCTCC.catalogFill.mnTransferGoal;
+const goalCases = [
+  ["Meets MN Transfer Curriculum Goal Area 6 and Goal Area 8.", "6 and 8"],
+  ["Meets MN Transfer Curriculum Goal Areas 6 and 8 - Humanities and Global Perspective.", "6 and 8"],
+  ["Meets MN Transfer Goals 5 and 9 - History and Ethical and Civic Responsibility.", "5 and 9"],
+  ["Meets MNTC Goal Area 10 - People and the Environment.", "10"],
+  ["Meets MN Transfer Curriculum Goal Areas 6 & 7a -The Humanities and Fine Arts & Human Diversity.", "6 and 7A"],
+  ["Meets the requirements for MN transfer curriculum Goal Area 7B. Students will learn.", "7B"],
+  ["Meets MN Transfer Curriculum Goal Ara 3 - Natural Sciences.", "3"],
+  ["MN Transfer Curriculum Goal 6.", "6"],
+  ["Meets Mn Transfer Curriculum Goal Area 3 - This is the second course in a 2-semester sequence.", "3"],
+  ["The 3 credit option for this class meets Mn Transfer Curriculum Goal Area 9 Ethical and Civic Responsibility.", "9"],
+  ["Meets MN Transfer Curriculum Goal Area 1 - Written Communication. To fulfill the Goal Area One requirement, students must also complete ENGL 1309.", "1"],
+  ["This is a college readiness course and does not fulfill a college goal area requirement.", ""],
+  ["The goal of this course is to weld 3 joints.", ""]
+];
+for (const [text, expected] of goalCases) check(goal(text) === expected, `MnTC goal "${text.slice(0, 50)}..." is "${expected}" (got "${goal(text)}")`);
+const goalCount = Object.values(catalogFile.courses).filter((entry) => goal(entry.description)).length;
+check(goalCount >= 120, `MnTC goal found for at least 120 courses in the ${newest} catalog (found ${goalCount})`);
 
 /* Catalog data quality */
 for (const file of Object.values(files)) {
   const text = JSON.stringify(file.courses);
   check(!/PLEASE NOTE|Community College Page|ions & Outcomes/.test(text), `${file.id}: no page header or footer text inside entries`);
   check(file.courseCount > 700, `${file.id}: more than 700 courses`);
+  check(Object.keys(file.courses).length === file.courseCount, `${file.id}: courseCount matches the course list`);
 }
 
 console.log(`catalog-check: ${passed} passed, ${failed} failed`);

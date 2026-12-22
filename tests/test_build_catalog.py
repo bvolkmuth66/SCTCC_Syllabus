@@ -97,6 +97,18 @@ class CatalogParsing(unittest.TestCase):
         self.assertEqual(courses["MATH 0960"]["description"], "Solve things.")
         self.assertTrue(any("MATH 0951" in p and "no credit line" in p for p in problems))
 
+    def test_heading_without_spaces_around_the_dash(self):
+        # The 2026-27 catalog prints "ECHO 1600-Anatomy...", "DVRS 2302- Race..." and an en dash.
+        lines = entry_lines("DVRS 1320", "Diversity in Sports", ["Sports."], ["Explain."])
+        for heading in ["DVRS 2302- Race and Ethnic Relations", "ECHO 1600-Anatomy of the Heart",
+                        "ECHO 1605 \u2013 Pathology"]:
+            lines += [heading, "About it.", "Student Learning Outcomes:", "*Do it.", "(3 C: 3 lect/pres, 0 lab, 0 other)"]
+        courses, _ = build.parse_catalog(catalog_text([lines]))
+        self.assertEqual(courses["DVRS 2302"]["title"], "Race and Ethnic Relations")
+        self.assertEqual(courses["ECHO 1600"]["title"], "Anatomy of the Heart")
+        self.assertEqual(courses["ECHO 1605"]["title"], "Pathology")
+        self.assertEqual(courses["DVRS 1320"]["description"], "Sports.")
+
     def test_too_few_courses_is_an_error(self):
         with self.assertRaises(build.CatalogError):
             build.parse_catalog("Course Descriptions & Outcomes\n" + "\n".join(
