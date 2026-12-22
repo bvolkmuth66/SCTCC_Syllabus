@@ -188,7 +188,8 @@ window.SCTCC = window.SCTCC || {};
       period.value = hours12 >= 7 && hours12 <= 11 ? "am" : "pm";
       const after = picker.getAttribute("data-after");
       const start = after ? String(util.getPath(app.getData(), after) || "") : "";
-      if (start && period.value === "am" && `${String(hours12 % 12).padStart(2, "0")}:${minute.value}` <= start) period.value = "pm";
+      /* The same hour stays a.m., because the minutes are often chosen next (9:00 to 9:50). */
+      if (start && period.value === "am" && hours12 < Number(start.slice(0, 2))) period.value = "pm";
     }
     const hours24 = (hours12 % 12) + (period.value === "pm" ? 12 : 0);
     return `${String(hours24).padStart(2, "0")}:${minute.value}`;
@@ -427,13 +428,22 @@ window.SCTCC = window.SCTCC || {};
           field("select", "course.releaseDay", "New material released on", { choices: RELEASE_DAYS, narrow: true }),
           timePicker("course.releaseTime", "Release time"))),
       el("div", { id: "meeting-fields" },
+        checkbox("course.separateLab", "Lecture and lab meet at different times or in different rooms",
+          "Check this to enter the lab’s own days, times, and room."),
         checkboxGroup("course.meetingPattern.days", "Meeting days", DAYS, "Check each day the class meets. The course calendar uses these days."),
         el("div", { class: "field-row" },
           timePicker("course.meetingPattern.startTime", "Class start time"),
           timePicker("course.meetingPattern.endTime", "Class end time", null, "course.meetingPattern.startTime")),
+        el("div", { id: "room-field" },
+          field("text", "course.location", "Room number", { hint: "For example: 1-405", narrow: true })),
+        el("div", { id: "lab-fields", hidden: true },
+          checkboxGroup("course.labPattern.days", "Lab meeting days", DAYS, "Check each day the lab meets."),
+          el("div", { class: "field-row" },
+            timePicker("course.labPattern.startTime", "Lab start time"),
+            timePicker("course.labPattern.endTime", "Lab end time", null, "course.labPattern.startTime")),
+          el("div", { id: "lab-room-field" },
+            field("text", "course.labPattern.location", "Lab room number", { hint: "For example: 1-410", narrow: true }))),
         el("p", { id: "meeting-summary", class: "editor-note", "aria-live": "polite" })),
-      el("div", { id: "room-field" },
-        field("text", "course.location", "Room number", { hint: "For example: 1-405", narrow: true })),
       field("textarea", "course.modalityNote", "Additional modality information", {
         optionalLabel: true,
         hint: "For example (blended/hybrid): The lecture component of this course is online with pre-recorded lectures."
@@ -764,6 +774,8 @@ window.SCTCC = window.SCTCC || {};
       parts.push(row.weekEnd
         ? `${util.formatDate(row.date, "short")}–${util.formatDate(row.weekEnd, "short")}`
         : `${util.weekdayName(row.date, true)} ${util.formatDate(row.date, "short")}`);
+      const session = SCTCC.calendar.sessionLabel(app.getData(), row);
+      if (session) parts.push(session);
     }
     if (row.noClass) parts.push("No class");
     const topic = String(row.topic || "").trim();
@@ -846,19 +858,30 @@ window.SCTCC = window.SCTCC || {};
     root.querySelector("#release-fields").hidden = !online || !course.onlineFormat;
     root.querySelector("#meeting-fields").hidden = online && !synchronous;
     root.querySelector("#room-field").hidden = online;
-    const legend = root.querySelector("[data-group='course.meetingPattern.days']").closest("fieldset").querySelector("legend");
-    legend.textContent = synchronous ? "Live online meeting days" : "Meeting days";
+    root.querySelector("#lab-room-field").hidden = online;
+
+    const separate = SCTCC.calendar.hasSeparateLab(course);
+    root.querySelector("#lab-fields").hidden = !separate;
+    const legendOf = (selector) => root.querySelector(selector).closest("fieldset").querySelector("legend");
+    const daysName = synchronous ? "live online meeting days" : "meeting days";
+    legendOf("[data-group='course.meetingPattern.days']").textContent = separate ? `Lecture ${daysName}` : `${daysName[0].toUpperCase()}${daysName.slice(1)}`;
+    legendOf("[data-group='course.labPattern.days']").textContent = `Lab ${daysName}`;
+    legendOf("[data-time-picker='course.meetingPattern.startTime']").textContent = separate ? "Lecture start time" : "Class start time";
+    legendOf("[data-time-picker='course.meetingPattern.endTime']").textContent = separate ? "Lecture end time" : "Class end time";
+    root.querySelector(`label[for='${fieldId("course.location")}']`).textContent = separate ? "Lecture room number" : "Room number";
 
     const summary = root.querySelector("#meeting-summary");
-    const days = (course.meetingPattern.days || []).slice().sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
-    const start = util.formatTime(course.meetingPattern.startTime);
-    const end = util.formatTime(course.meetingPattern.endTime);
-    summary.textContent = days.length
-      ? `Meets ${util.joinWords(days.map((day) => `${day}s`))}${start && end ? `, ${start} to ${end}` : ""}${start && end ? "" : "."} The course calendar uses these days.`
-      : "";
-    if (start && end && course.meetingPattern.endTime <= course.meetingPattern.startTime) {
-      summary.textContent = "The class end time is not after the start time. Check a.m. and p.m.";
-    }
+    const describe = (pattern, opening) => {
+      const days = (pattern.days || []).slice().sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+      const start = util.formatTime(pattern.startTime);
+      const end = util.formatTime(pattern.endTime);
+      return days.length ? `${opening} ${util.joinWords(days.map((day) => `${day}s`))}${start && end ? `, ${start} to ${end}` : "."}` : "";
+    };
+    const lines = separate
+      ? [describe(course.meetingPattern, "Lecture meets"), describe(course.labPattern, "Lab meets")].filter(Boolean)
+      : [describe(course.meetingPattern, "Meets")].filter(Boolean);
+    const problems = SCTCC.calendar.meetingProblems(course).map((problem) => problem.message);
+    summary.textContent = (problems.length ? problems : (lines.length ? [...lines, "The course calendar uses these days."] : [])).join(" ");
   }
 
   /*
@@ -960,7 +983,7 @@ window.SCTCC = window.SCTCC || {};
     if (!note) return;
     const course = app.getData().course;
     const fmt = (iso) => (iso ? SCTCC.util.formatDate(iso, "long") : "");
-    const days = (course.meetingPattern.days || []).slice().sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+    const days = SCTCC.calendar.courseDays(course);
     const dates = course.startDate && course.endDate
       ? `The calendar runs from the course begin date (${fmt(course.startDate)}) to the course end date (${fmt(course.endDate)})`
       : "The calendar uses the course begin and end dates (not entered yet)";
@@ -1510,7 +1533,7 @@ window.SCTCC = window.SCTCC || {};
     if (control.getAttribute("data-kind") === "time-part") {
       const path = control.getAttribute("data-time-path");
       util.setPath(data, path, readTime(control.closest("[data-time-picker]")));
-      if (path.startsWith("course.meetingPattern.")) refreshModalityFields();
+      if (/^course\.(meetingPattern|labPattern)\./.test(path)) refreshModalityFields();
       app.dataChanged();
       return;
     }
@@ -1521,8 +1544,9 @@ window.SCTCC = window.SCTCC || {};
         .filter((box) => box.checked)
         .map((box) => box.value);
       util.setPath(data, path, chosen);
-      if (path === "course.meetingPattern.days") {
-        data.course.meetingPattern.meetingsPerWeek = chosen.length;
+      if (path === "course.meetingPattern.days" || path === "course.labPattern.days") {
+        data.course.meetingPattern.meetingsPerWeek = data.course.meetingPattern.days.length;
+        refreshCalendarLabels();
         refreshCalendarDates();
         refreshCalendarSettings();
         refreshModalityFields();
@@ -1586,6 +1610,12 @@ window.SCTCC = window.SCTCC || {};
     if (path === "course.modality" || path === "course.onlineFormat") {
       matchCalendarLayout(data);
       refreshModalityFields();
+    }
+    if (/^course\.(modality|onlineFormat|separateLab)$/.test(path)) {
+      refreshModalityFields();
+      refreshCalendarDates();
+      refreshCalendarSettings();
+      refreshCalendarLabels();
     }
     if (path.startsWith("grading.")) refreshGrading();
     if (/^course\.(term|year|startDate|endDate)$/.test(path)) refreshCollegeDates();
@@ -2209,15 +2239,16 @@ window.SCTCC = window.SCTCC || {};
 
       case "calendar-shift": {
         const index = Number(button.getAttribute("data-index"));
-        const result = SCTCC.calendar.shiftContentLater(data.calendar.entries, index);
+        const result = SCTCC.calendar.shiftContentLater(data, index);
         SCTCC.calendar.renumber(data.calendar.entries, SCTCC.calendar.resolveSettings(data));
         buildCalendarRows(new Set([index]));
         app.dataChanged();
         const again = root.querySelector(`[data-action='calendar-shift'][data-index='${index}']`);
         if (again) again.focus();
+        const moved = result.session === "lab" ? "Lab topics shifted one lab later." : (result.session === "lecture" ? "Lecture topics shifted one lecture later." : "Topics shifted one class later.");
         announce(result.overflow
-          ? "Topics shifted one class later. The last topic moved to a new unscheduled row at the end."
-          : "Topics shifted one class later. This row is now empty.");
+          ? `${moved} The last topic moved to a new unscheduled row at the end.`
+          : `${moved} This row is now empty.`);
         break;
       }
 

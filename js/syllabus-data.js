@@ -10,7 +10,7 @@ window.SCTCC = window.SCTCC || {};
 (function () {
   "use strict";
 
-  const SCHEMA_VERSION = "1.1";
+  const SCHEMA_VERSION = "1.2";
   const EXPORT_FORMAT = "sctcc-syllabus-data";
 
   function createId() {
@@ -49,6 +49,7 @@ window.SCTCC = window.SCTCC || {};
   /* Lists of plain text values. */
   const STRING_LISTS = new Set([
     "course.meetingPattern.days",
+    "course.labPattern.days",
     "instructor.officeHoursBlocks[].days",
     "course.prerequisites.items",
     "course.outcomes",
@@ -96,6 +97,8 @@ window.SCTCC = window.SCTCC || {};
         dropDate: "",
         withdrawalDate: "",
         meetingPattern: { meetingsPerWeek: 0, days: [], startTime: "", endTime: "" },
+        separateLab: false,      /* true: meetingPattern and location are the lecture's; labPattern is the lab's */
+        labPattern: { days: [], startTime: "", endTime: "", location: "" },
         courseLogin: "",
         prerequisites: { intro: "", items: [] },
         corequisites: "",

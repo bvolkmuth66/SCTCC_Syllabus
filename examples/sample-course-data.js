@@ -4,7 +4,7 @@
  * instructor, or schedule. Real syllabi must use the official SCTCC Course Outline.
  */
 window.SCTCC_SAMPLE_DATA = {
-  schemaVersion: "1.1",
+  schemaVersion: "1.2",
   meta: {
     syllabusVersion: "1.0",
     lastRevised: "2027-01-04"
@@ -27,6 +27,8 @@ window.SCTCC_SAMPLE_DATA = {
     dropDate: "2027-01-15",
     withdrawalDate: "2027-04-02",
     meetingPattern: { meetingsPerWeek: 2, days: ["Monday", "Wednesday"], startTime: "09:00", endTime: "10:50" },
+    separateLab: false,
+    labPattern: { days: [], startTime: "", endTime: "", location: "" },
     courseLogin: "",
     prerequisites: {
       intro: "This course requires any of these 2 prerequisite categories:",

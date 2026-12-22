@@ -651,11 +651,42 @@ window.SCTCC = window.SCTCC || {};
     }
 
     /* ----- General information ----- */
+    /* Weekdays, class times ("HH:MM"), and room in a sentence; each is empty when not found. */
+    function readMeeting(text) {
+      const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((day) => new RegExp(`${day}s?\\b`, "i").test(text));
+      const room = /room\s+(?:number\s+)?([0-9]-?\d{3}\w?)/i.exec(text);
+      const found = { days, start: "", end: "", room: room ? room[1] : "" };
+      const time = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)/i.exec(text);
+      if (time) {
+        const to24 = (hour, minute, suffix) => {
+          let h = Number(hour) % 12;
+          if (/p/i.test(suffix)) h += 12;
+          return `${String(h).padStart(2, "0")}:${minute || "00"}`;
+        };
+        const endSuffix = time[6];
+        let startSuffix = time[3] || endSuffix;
+        if (!time[3] && /p/i.test(endSuffix) && Number(time[1]) > Number(time[4]) && Number(time[1]) !== 12) startSuffix = "am";
+        found.start = to24(time[1], time[2], startSuffix);
+        found.end = to24(time[4], time[5], endSuffix);
+      }
+      return found;
+    }
+
     const generalBlocks = byKey("general").flatMap((section) => section.blocks).filter((b) => b.type === "p" && clean(b.text));
     const modalityNote = [];
     let modalityFound = false;
+    let lectureLine = null;
+    let labLine = null;
+    let mainMeeting = null;
     generalBlocks.forEach((block) => {
       const text = clean(block.text);
+      /* "Lecture: Mondays from 9:00 a.m. to 9:50 a.m. in room 1-405." and the same for "Lab:" */
+      const line = /^[•·*-]?\s*(lecture|lab(?:oratory)?)\s*(?::|meets\b)\s*(.+)$/i.exec(text);
+      if (line && readMeeting(line[2]).days.length) {
+        const found = readMeeting(line[2]);
+        if (/^lecture/i.test(line[1]) && !lectureLine) { lectureLine = found; return; }
+        if (/^lab/i.test(line[1]) && !labLine) { labLine = found; return; }
+      }
       const credits = /^(\S+)\s+credits?\s*:?\s*Lecture\s*[–—-]\s*([\d.]+)\s*,\s*Lab(?:oratory)?\s*[–—-]\s*([\d.]+)\s*,\s*SOE\s*[–—-]\s*([\d.]+)/i.exec(text);
       if (credits) {
         const total = toNumber(credits[1]);
@@ -675,35 +706,37 @@ window.SCTCC = window.SCTCC || {};
         const labels = { online: "Exclusively online", hybrid: "Hybrid", residential: "Residential (face-to-face)" };
         propose("Credits, modality, dates, and requisites", "Modality", labels[modality], (d) => { d.course.modality = modality; });
         if (modality !== "online") {
-          const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((day) => new RegExp(`${day}s?\\b`, "i").test(text));
+          const { days, start, end, room } = readMeeting(text);
+          if (days.length) mainMeeting = { days, start, end, room };
           if (days.length) propose("Credits, modality, dates, and requisites", "Meeting days", days.join(", "), (d) => {
             d.course.meetingPattern.days = days;
             d.course.meetingPattern.meetingsPerWeek = days.length;
           });
-          const time = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)/i.exec(text);
-          if (time) {
-            const to24 = (hour, minute, suffix) => {
-              let h = Number(hour) % 12;
-              if (/p/i.test(suffix)) h += 12;
-              return `${String(h).padStart(2, "0")}:${minute || "00"}`;
-            };
-            const endSuffix = time[6];
-            let startSuffix = time[3] || endSuffix;
-            if (!time[3] && /p/i.test(endSuffix) && Number(time[1]) > Number(time[4]) && Number(time[1]) !== 12) startSuffix = "am";
-            const start = to24(time[1], time[2], startSuffix);
-            const end = to24(time[4], time[5], endSuffix);
-            propose("Credits, modality, dates, and requisites", "Class times", `${start} to ${end}`, (d) => {
-              d.course.meetingPattern.startTime = start;
-              d.course.meetingPattern.endTime = end;
-            });
-          }
-          const room = /room\s+(?:number\s+)?([0-9]-?\d{3}\w?)/i.exec(text);
-          if (room) propose("Credits, modality, dates, and requisites", "Room number", room[1], (d) => { d.course.location = room[1]; });
+          if (start) propose("Credits, modality, dates, and requisites", "Class times", `${start} to ${end}`, (d) => {
+            d.course.meetingPattern.startTime = start;
+            d.course.meetingPattern.endTime = end;
+          });
+          if (room) propose("Credits, modality, dates, and requisites", "Room number", room, (d) => { d.course.location = room; });
         }
         return;
       }
       modalityNote.push(block);
     });
+    /* "This course meets Mondays …" followed by "Lab: Tuesdays …": the first is the lecture. */
+    if (labLine && !lectureLine) lectureLine = mainMeeting;
+    if (lectureLine || labLine) {
+      const describe = (name, found) => (found ? [`${name}: ${found.days.join(", ")}`, found.start ? `${found.start} to ${found.end}` : "", found.room ? `room ${found.room}` : ""].filter(Boolean).join(", ") : "");
+      const both = Boolean(lectureLine && labLine);
+      propose("Credits, modality, dates, and requisites", both ? "Lecture and lab meetings" : "Class meetings",
+        [describe("Lecture", lectureLine), describe("Lab", labLine)].filter(Boolean).join("\n"), (d) => {
+          const main = lectureLine || labLine;
+          Object.assign(d.course.meetingPattern, { days: main.days.slice(), meetingsPerWeek: main.days.length, startTime: main.start, endTime: main.end });
+          if (main.room) d.course.location = main.room;
+          if (!both) return;
+          d.course.separateLab = true;
+          Object.assign(d.course.labPattern, { days: labLine.days.slice(), startTime: labLine.start, endTime: labLine.end, location: labLine.room });
+        });
+    }
     const modalityText = blocksToText(modalityNote);
     if (modalityText) propose("Credits, modality, dates, and requisites", "Additional modality information", modalityText, (d) => { d.course.modalityNote = modalityText; });
 

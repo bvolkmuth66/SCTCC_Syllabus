@@ -50,6 +50,76 @@ window.SCTCC = window.SCTCC || {};
     return util.formatDate(iso, "short");
   }
 
+  /* ---------- Lecture and lab ---------- */
+
+  const SESSION_LABELS = { lecture: "Lecture", lab: "Lab", both: "Lecture and lab" };
+
+  function knownDays(pattern) {
+    return ((pattern && pattern.days) || []).filter((day) => DAY_NAMES.includes(day));
+  }
+
+  /* True when the lab has its own days, times, and room (not for asynchronous courses, which have no meetings). */
+  function hasSeparateLab(course) {
+    return Boolean(course.separateLab) && !(course.modality === "online" && course.onlineFormat !== "synchronous");
+  }
+
+  /* Every weekday the class meets, for lecture, lab, or both, in week order (Monday first). */
+  function courseDays(course) {
+    const lecture = knownDays(course.meetingPattern);
+    const all = hasSeparateLab(course) ? new Set([...lecture, ...knownDays(course.labPattern)]) : new Set(lecture);
+    return [...DAY_NAMES.slice(1), DAY_NAMES[0]].filter((day) => all.has(day));
+  }
+
+  /*
+   * What a calendar row is for: "lecture", "lab", "both", or "" when the course has one
+   * meeting pattern or the row is not a regular class. Worked out from the weekday, never
+   * saved, so it always matches the current meeting days.
+   */
+  function sessionOf(data, row) {
+    const course = data.course;
+    const date = util.parseISODate(row.date);
+    if (!hasSeparateLab(course) || data.calendar.mode === "weekly" || !date || row.noClass || row.manual) return "";
+    const day = DAY_NAMES[date.getDay()];
+    const lecture = knownDays(course.meetingPattern).includes(day);
+    const lab = knownDays(course.labPattern).includes(day);
+    if (lecture && lab) return "both";
+    return lecture ? "lecture" : (lab ? "lab" : "");
+  }
+
+  function sessionLabel(data, row) {
+    return SESSION_LABELS[sessionOf(data, row)] || "";
+  }
+
+  /* True when lecture and lab never share a day, so their topics can be kept apart. */
+  function splitsByDay(data) {
+    const { course } = data;
+    return hasSeparateLab(course) && !knownDays(course.meetingPattern).some((day) => knownDays(course.labPattern).includes(day));
+  }
+
+  /* Class times that cannot be right. Returns [{ message, path }]. */
+  function meetingProblems(course) {
+    if (course.modality === "online" && course.onlineFormat !== "synchronous") return [];
+    const problems = [];
+    const separate = hasSeparateLab(course);
+    const lecture = course.meetingPattern;
+    const lab = course.labPattern;
+    const backwards = (pattern) => Boolean(pattern.startTime && pattern.endTime && pattern.endTime <= pattern.startTime);
+    if (backwards(lecture)) {
+      problems.push({ message: `The ${separate ? "lecture" : "class"} end time is not after the start time. Check a.m. and p.m.`, path: "course.meetingPattern.endTime" });
+    }
+    if (separate && backwards(lab)) {
+      problems.push({ message: "The lab end time is not after the start time. Check a.m. and p.m.", path: "course.labPattern.endTime" });
+    }
+    if (separate && !problems.length && lecture.startTime && lecture.endTime && lab.startTime && lab.endTime
+      && lecture.startTime < lab.endTime && lab.startTime < lecture.endTime) {
+      const shared = courseDays(course).filter((day) => knownDays(lecture).includes(day) && knownDays(lab).includes(day));
+      if (shared.length) {
+        problems.push({ message: `Lecture and lab overlap on ${util.joinWords(shared)}. Check the times.`, path: "course.labPattern.startTime" });
+      }
+    }
+    return problems;
+  }
+
   /* ---------- Settings ---------- */
 
   /*
@@ -59,12 +129,17 @@ window.SCTCC = window.SCTCC || {};
   function resolveSettings(data) {
     const calendar = data.calendar;
     const course = data.course;
+    const meetingDays = courseDays(course);
+    const separateLab = hasSeparateLab(course);
     return {
       mode: calendar.mode === "weekly" ? "weekly" : "meetings",
       startDate: course.startDate,
       endDate: course.endDate,
-      meetingsPerWeek: ((course.meetingPattern && course.meetingPattern.days) || []).filter((day) => DAY_NAMES.includes(day)).length,
-      meetingDays: ((course.meetingPattern && course.meetingPattern.days) || []).filter((day) => DAY_NAMES.includes(day)),
+      meetingsPerWeek: meetingDays.length,
+      meetingDays,
+      separateLab,
+      lectureDays: knownDays(course.meetingPattern),
+      labDays: separateLab ? knownDays(course.labPattern) : [],
       useFirstWeekSchedule: Boolean(calendar.useFirstWeekSchedule),
       firstWeekDays: (calendar.firstWeekDays || []).filter((day) => DAY_NAMES.includes(day)),
       excluded: (calendar.excludedDates || []).filter((item) => util.parseISODate(item.date)),
@@ -93,7 +168,11 @@ window.SCTCC = window.SCTCC || {};
       const count = settings.meetingDays.length;
       if (count < 1) {
         errors.push("Choose the meeting days under Credits, modality, dates, and requisites.");
-      } else if (count > 4) {
+      } else if (settings.separateLab && !settings.lectureDays.length) {
+        errors.push("Choose the lecture meeting days under Credits, modality, dates, and requisites.");
+      } else if (settings.separateLab && !settings.labDays.length) {
+        errors.push("Choose the lab meeting days under Credits, modality, dates, and requisites.");
+      } else if (count > 4 && !settings.separateLab) {
         errors.push(`The calendar shows 1 to 4 class meetings a week, and ${count} meeting days are chosen. Choose “One row per week” as the calendar layout instead.`);
       }
       if (settings.useFirstWeekSchedule && !settings.firstWeekDays.length) {
@@ -324,12 +403,17 @@ window.SCTCC = window.SCTCC || {};
    * Move the content of this row and every later class row down by one class row
    * (skipping no-class rows), leaving this row empty. Used after an unplanned
    * closure. If the last row had content, it moves to a new unscheduled row.
-   * Returns { overflow }.
+   * When lecture and lab meet on different days, lecture topics move only to lecture
+   * days and lab topics only to lab days.
+   * Returns { overflow, session }: session is "lecture" or "lab" when only those moved.
    */
-  function shiftContentLater(rows, index) {
+  function shiftContentLater(data, index) {
+    const rows = data.calendar.entries;
+    const sessions = rows.map((row) => sessionOf(data, row));
+    const session = splitsByDay(data) && sessions[index] ? sessions[index] : "";
     const targets = [];
     for (let i = index; i < rows.length; i += 1) {
-      if (i === index || (!rows[i].noClass && !rows[i].manual)) targets.push(i);
+      if (i === index || (!rows[i].noClass && !rows[i].manual && (!session || sessions[i] === session))) targets.push(i);
     }
     let carry = emptyContent();
     targets.forEach((i) => {
@@ -339,7 +423,7 @@ window.SCTCC = window.SCTCC || {};
     });
     const overflow = hasContent(carry);
     if (overflow) rows.push(blankRow(Object.assign({ manual: true }, carry)));
-    return { overflow };
+    return { overflow, session };
   }
 
   /* ---------- Export ---------- */
@@ -355,12 +439,15 @@ window.SCTCC = window.SCTCC || {};
     const header = mode === "weekly"
       ? ["Week", "Start", "End", "Topic", "Preparation/Reading", "Assignment Due", "Notes", "No Class"]
       : ["Week", "Meeting", "Date", "Day", "Topic", "Preparation/Reading", "Assignment Due", "Notes", "No Class"];
+    const showSession = mode === "meetings" && hasSeparateLab(data.course);
+    if (showSession) header.splice(4, 0, "Class");
     const lines = [header.map(csvCell).join(",")];
     rows.forEach((row) => {
       const week = row.week ? `${row.week}${row.isFinals ? " (Finals)" : ""}` : "";
       const cells = mode === "weekly"
         ? [week, shortDate(row.date), shortDate(row.weekEnd), row.topic, row.preparation, row.due, row.notes, row.noClass ? "Yes" : ""]
         : [week, row.meeting || "", shortDate(row.date), util.weekdayName(row.date, true), row.topic, row.preparation, row.due, row.notes, row.noClass ? "Yes" : ""];
+      if (showSession) cells.splice(4, 0, sessionLabel(data, row));
       lines.push(cells.map(csvCell).join(","));
     });
     return `﻿${lines.join("\r\n")}\r\n`; /* byte-order mark so Excel reads accents correctly */
@@ -414,6 +501,12 @@ window.SCTCC = window.SCTCC || {};
 
   window.SCTCC.calendar = Object.freeze({
     DAY_NAMES,
+    hasSeparateLab,
+    courseDays,
+    sessionOf,
+    sessionLabel,
+    splitsByDay,
+    meetingProblems,
     resolveSettings,
     checkSettings,
     generate,
