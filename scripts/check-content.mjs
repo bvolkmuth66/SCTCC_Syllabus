@@ -306,6 +306,27 @@ async function checkCatalogs(file, text) {
   }
 }
 
+/* content/mntc-goal-areas.json: MnTC goal area names shown beside the goal numbers. */
+function checkMntcGoalAreas(file, text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    report("error", file, 1, `Not valid JSON: ${error.message}`);
+    return;
+  }
+  const goals = data && Array.isArray(data.goals) ? data.goals : [];
+  if (!goals.length) report("error", file, 1, 'No "goals" list.');
+  const ids = new Set();
+  goals.forEach((goal, index) => {
+    const id = goal && String(goal.id || "");
+    if (!/^(10|[1-9][AB]?)$/.test(id)) report("error", file, 1, `Goal ${index + 1}: "id" must be a goal number such as 6 or 7A.`);
+    else if (ids.has(id)) report("error", file, 1, `Goal ${id} is listed twice.`);
+    else ids.add(id);
+    if (!goal || !String(goal.name || "").trim()) report("error", file, 1, `Goal ${id || index + 1}: no "name".`);
+  });
+}
+
 /* content/ai-practices.json: course AI practices faculty can start from. */
 function checkAiPractices(file, text) {
   let data;
@@ -594,6 +615,11 @@ if (manifest) {
     const path = join(CONTENT, manifest.aiPracticesFile);
     if (await exists(path)) checkAiPractices(path, await readFile(path, "utf8"));
     else report("error", join(CONTENT, "content-manifest.json"), 1, `aiPracticesFile content/${manifest.aiPracticesFile} does not exist.`);
+  }
+  if (manifest.mntcGoalAreasFile) {
+    const path = join(CONTENT, manifest.mntcGoalAreasFile);
+    if (await exists(path)) checkMntcGoalAreas(path, await readFile(path, "utf8"));
+    else report("error", join(CONTENT, "content-manifest.json"), 1, `mntcGoalAreasFile content/${manifest.mntcGoalAreasFile} does not exist.`);
   }
   if (manifest.catalogIndexFile) {
     const path = join(CONTENT, manifest.catalogIndexFile);

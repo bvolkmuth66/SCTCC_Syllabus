@@ -1,0 +1,22 @@
+{
+  "_comment": "Minnesota Transfer Curriculum (MnTC) goal area names the builder shows beside the goal numbers, for example \"Goal 6 (Humanities and the Fine Arts)\". Goals 1-10 use Minnesota State's names (sourceUrl). Goal 7 is split into 7A and 7B as the SCTCC catalog prints it (project lead's decision, 2026-12-22); plain \"7\" is kept for courses the catalog lists as Goal 7 without a letter. To change a name, edit it here; keep the ids unchanged.",
+  "owner": "Academic Affairs (to be confirmed); builder maintainer (this file)",
+  "status": "Needs Academic Affairs verification",
+  "source": "Minnesota State, Minnesota Transfer Curriculum goal areas; SCTCC 2026-27 catalog for 7A and 7B",
+  "sourceUrl": "https://www.minnstate.edu/admissions/transfer/mntc.html",
+  "lastReviewed": "2026-12-22",
+  "goals": [
+    { "id": "1", "name": "Communication" },
+    { "id": "2", "name": "Critical Thinking" },
+    { "id": "3", "name": "Natural Sciences" },
+    { "id": "4", "name": "Mathematical/Logical Reasoning" },
+    { "id": "5", "name": "History and the Social and Behavioral Sciences" },
+    { "id": "6", "name": "Humanities and the Fine Arts" },
+    { "id": "7", "name": "Human Diversity, Race, Power, and Justice in the United States" },
+    { "id": "7A", "name": "Human Diversity" },
+    { "id": "7B", "name": "Race, Power, and Justice" },
+    { "id": "8", "name": "Global Perspective" },
+    { "id": "9", "name": "Ethical and Civic Responsibility" },
+    { "id": "10", "name": "People and the Environment" }
+  ]
+}

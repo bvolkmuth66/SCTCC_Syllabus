@@ -98,6 +98,7 @@ SCTCC_Syllabus/
 │   ├── academic-calendar.json      College semester dates, finals, deadlines, no-class dates
 │   ├── grading-scale.json          College default grading scale (Academic Affairs)
 │   ├── ai-practices.json           College course AI practices faculty can start from
+│   ├── mntc-goal-areas.json        MnTC goal area names shown beside the goal numbers
 │   ├── catalog-index.json          The two college catalogs the builder compares with
 │   ├── catalog-YYYY-YY.json        Course descriptions, outcomes, and credits (built from the catalog PDF)
 │   ├── faq.html                    The instructor FAQs (questions and answers)
@@ -389,6 +390,8 @@ To run the build yourself: `python3 scripts/build-catalog.py` (needs `pdftotext`
 **Known catalog gaps (2026–27 build).** A few catalog entries have no outcomes (for example DVRS 1320, LCOM 0001, SPEC 2850), and internships list variable credits; for these the builder says the catalog lists none and does not compare. Course text is compared ignoring capitals, spacing, and punctuation. The catalog hyphenates words at line ends; the build rejoins them using the catalog's own words (so "profes-sional" becomes "professional" but "Wide-Area" and "Hyper-V" keep their hyphens). If a future catalog changes its page layout, the build notes report any entry that picked up page header or footer text; adjust `FOOTER_HEIGHT` and `FIRST_PAGE_HEADING_HEIGHT` in the script.
 
 ## Course AI practices
+
+**MnTC goal area names.** The instructor types only the goal numbers (for example `6 and 8` or `5 and 7A`; Fill from the catalog fills them). The syllabus adds each name from `content/mntc-goal-areas.json`: "This course fulfills Goal 6 (Humanities and the Fine Arts) and Goal 8 (Global Perspective) of the Minnesota General Education Transfer Curriculum." Goals 1–10 use Minnesota State's names; Goal 7 is split into **7A Human Diversity** and **7B Race, Power, and Justice**, as the SCTCC catalog prints it (project lead's decision, 2026-12-22). To change a name, edit the file; the content check (`scripts/check-content.mjs`) checks its ids and names. Marked for Academic Affairs verification. The manifest key is `mntcGoalAreasFile`.
 
 `content/ai-practices.json` holds the college's three course AI practices (Prohibited, Prescribed, Open). Faculty choose one under **College policies → Artificial Intelligence (AI) Policy → Start from a college practice** and **Use this practice's wording**, which copies it into the *Course AI Policy* box (they can then edit it; the builder asks before replacing text they wrote). Their rules appear in section 3.5 after the college AI statement, once that statement is added.
 

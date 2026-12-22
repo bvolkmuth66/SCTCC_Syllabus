@@ -51,6 +51,23 @@
       `[${label} needed]`, el("span", { class: "visually-hidden" }, " Go to field"));
   }
 
+  /*
+   * "Goal 6 (Humanities and the Fine Arts) and Goal 8 (Global Perspective)", with each
+   * goal in bold. Names come from content/mntc-goal-areas.json; a goal without a name,
+   * or a field without a goal number, is shown as the instructor typed it.
+   */
+  function mntcGoalNodes(value) {
+    const text = String(value || "").trim();
+    const goals = text ? SCTCC.catalog.mntcGoals(text, state.content && state.content.mntcGoals) : [];
+    if (!goals.length) return ["Goal ", el("strong", null, valueOr(value, "Goal number"))];
+    const nodes = [];
+    goals.forEach((goal, index) => {
+      if (index) nodes.push(index === goals.length - 1 ? " and " : ", ");
+      nodes.push("Goal ", el("strong", null, goal.name ? `${goal.id} (${goal.name})` : goal.id));
+    });
+    return nodes;
+  }
+
   function valueOr(value, label) {
     const text = value === null || value === undefined ? "" : String(value).trim();
     return text ? text : missing(label);
@@ -558,7 +575,7 @@
       ], 4),
       isOptionalEnabled("mnTransferGoal")
         ? subsection("MN Transfer Curriculum Goal Area", el("p", null,
-          "This course fulfills Goal ", el("strong", null, valueOr(course.mnTransferGoal, "Goal number")),
+          "This course fulfills ", ...mntcGoalNodes(course.mnTransferGoal),
           " of the Minnesota General Education Transfer Curriculum."), 4)
         : null
     ]);
@@ -1191,6 +1208,7 @@
     academicCalendar: () => state.content.academicCalendar || null,
     catalogIndex: () => (state.content && state.content.catalogIndex) || null,
     aiPractices: () => (state.content && state.content.aiPractices) || [],
+    mntcGoalNames: () => (state.content && state.content.mntcGoals) || null,
     loadCatalogFile: (fileName) => SCTCC.contentLoader.loadJsonFile(fileName, config),
     collegeGradingScale,
     collegeGradingScaleLoaded: () => Boolean(state.content && state.content.gradingScale && state.content.gradingScale.length),

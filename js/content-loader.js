@@ -362,6 +362,34 @@ window.SCTCC = window.SCTCC || {};
     }
   }
 
+  /*
+   * MnTC goal area names (content/mntc-goal-areas.json), as a map from goal id
+   * ("6", "7A") to name. Entries missing an id or name are skipped and reported.
+   */
+  async function loadMntcGoalAreas(fileName, baseUrl) {
+    if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
+      return { goals: null, problems: ["The manifest lists an invalid MnTC goal area file name."] };
+    }
+    try {
+      const raw = JSON.parse(await fetchText(new URL(fileName, baseUrl)));
+      const problems = [];
+      const goals = {};
+      (raw && Array.isArray(raw.goals) ? raw.goals : []).forEach((entry, index) => {
+        const id = entry && String(entry.id || "").trim().toUpperCase();
+        const name = entry && String(entry.name || "").trim();
+        if (!/^(10|[1-9][AB]?)$/.test(id || "") || !name) problems.push(`${fileName}: goal ${index + 1} is missing its id or name and was skipped.`);
+        else goals[id] = name;
+      });
+      if (!Object.keys(goals).length) return { goals: null, problems: [`${fileName} has no usable "goals" list.`] };
+      return { goals, problems };
+    } catch (error) {
+      return {
+        goals: null,
+        problems: [`${fileName}: ${error instanceof ContentLoadError ? error.message : "could not be read (check that it is valid JSON)."}`]
+      };
+    }
+  }
+
   /* Load one JSON file from the content folder (used for catalog files). */
   async function loadJsonFile(fileName, config) {
     if (typeof fileName !== "string" || !/^[a-z0-9][a-z0-9-]*\.json$/.test(fileName)) {
@@ -493,7 +521,7 @@ window.SCTCC = window.SCTCC || {};
    */
   async function loadContent(config) {
     const outcome = {
-      manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [],
+      manifest: null, sections: [], errors: [], academicCalendar: null, gradingScale: null, catalogIndex: null, aiPractices: [], mntcGoals: null,
       asOf: "", asOfIsNotToday: false, history: [], contentVersion: "", waiting: []
     };
     try {
@@ -546,6 +574,11 @@ window.SCTCC = window.SCTCC || {};
       const ai = await loadAiPractices(dataFile(outcome.manifest.aiPracticesFile, "AI practices"), baseUrl);
       outcome.aiPractices = ai.practices;
       outcome.errors.push(...ai.problems);
+    }
+    if (outcome.manifest.mntcGoalAreasFile) {
+      const mntc = await loadMntcGoalAreas(outcome.manifest.mntcGoalAreasFile, baseUrl);
+      outcome.mntcGoals = mntc.goals;
+      outcome.errors.push(...mntc.problems);
     }
     if (outcome.manifest.catalogIndexFile) {
       const catalogs = await loadCatalogIndex(outcome.manifest.catalogIndexFile, baseUrl);

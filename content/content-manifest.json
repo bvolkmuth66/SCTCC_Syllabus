@@ -8,6 +8,7 @@
   "gradingScaleFile": "grading-scale.json",
   "catalogIndexFile": "catalog-index.json",
   "aiPracticesFile": "ai-practices.json",
+  "mntcGoalAreasFile": "mntc-goal-areas.json",
   "faqFile": "faq.html",
   "contentEditorFaqFile": "content-editor-faq.html",
   "placements": {

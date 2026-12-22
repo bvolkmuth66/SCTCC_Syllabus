@@ -89,6 +89,13 @@ for (const [text, expected] of goalCases) check(goal(text) === expected, `MnTC g
 const goalCount = Object.values(catalogFile.courses).filter((entry) => goal(entry.description)).length;
 check(goalCount >= 120, `MnTC goal found for at least 120 courses in the ${newest} catalog (found ${goalCount})`);
 
+/* MnTC goal names beside the numbers (content/mntc-goal-areas.json) */
+const goalNames = Object.fromEntries(JSON.parse(read("content/mntc-goal-areas.json")).goals.map((g) => [g.id, g.name]));
+check(C.describeMntcGoals("6 and 8", goalNames) === "Goal 6 (Humanities and the Fine Arts) and Goal 8 (Global Perspective)", "two goals are named");
+check(C.describeMntcGoals("5, 7A and 7B", goalNames) === "Goal 5 (History and the Social and Behavioral Sciences), Goal 7A (Human Diversity) and Goal 7B (Race, Power, and Justice)", "7A and 7B use the SCTCC catalog names");
+check(C.describeMntcGoals("VI", goalNames) === "Goal VI", "a field without a goal number is shown as typed");
+check(C.describeMntcGoals("6", null) === "Goal 6", "without the names file the number alone is shown");
+
 /* Catalog data quality */
 for (const file of Object.values(files)) {
   const text = JSON.stringify(file.courses);
