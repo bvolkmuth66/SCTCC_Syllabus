@@ -327,6 +327,32 @@ function checkMntcGoalAreas(file, text) {
   });
 }
 
+/* content/sample-wording.json: sample wording shown beside the instructor's own fields. */
+async function checkSampleWording(file, text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    report("error", file, 1, `Not valid JSON: ${error.message}`);
+    return;
+  }
+  const samples = data && Array.isArray(data.samples) ? data.samples : [];
+  if (!samples.length) report("error", file, 1, 'No "samples" list.');
+  const editor = await readFile(join(CONTENT, "..", "js", "syllabus-editor.js"), "utf8");
+  const fields = new Set();
+  samples.forEach((sample, index) => {
+    const field = String((sample && sample.field) || "");
+    const name = field || `Sample ${index + 1}`;
+    if (!editor.includes(`"${field}"`)) report("error", file, 1, `${name}: "field" is not a field in the builder.`);
+    else if (fields.has(field)) report("error", file, 1, `${name} is listed twice.`);
+    fields.add(field);
+    const wording = String((sample && sample.text) || "");
+    if (!wording.trim()) report("error", file, 1, `${name}: no "text".`);
+    /* Any other bracketed blank would reach students, because Save as PDF only stops for this form. */
+    if (/[[\]]/.test(wording.replace(/\[fill in: [^\[\]]+\]/g, ""))) report("error", file, 1, `${name}: write each blank as [fill in: what goes here].`);
+  });
+}
+
 /* content/ai-practices.json: course AI practices faculty can start from. */
 function checkAiPractices(file, text) {
   let data;
@@ -620,6 +646,11 @@ if (manifest) {
     const path = join(CONTENT, manifest.mntcGoalAreasFile);
     if (await exists(path)) checkMntcGoalAreas(path, await readFile(path, "utf8"));
     else report("error", join(CONTENT, "content-manifest.json"), 1, `mntcGoalAreasFile content/${manifest.mntcGoalAreasFile} does not exist.`);
+  }
+  if (manifest.sampleWordingFile) {
+    const path = join(CONTENT, manifest.sampleWordingFile);
+    if (await exists(path)) await checkSampleWording(path, await readFile(path, "utf8"));
+    else report("error", join(CONTENT, "content-manifest.json"), 1, `sampleWordingFile content/${manifest.sampleWordingFile} does not exist.`);
   }
   if (manifest.catalogIndexFile) {
     const path = join(CONTENT, manifest.catalogIndexFile);

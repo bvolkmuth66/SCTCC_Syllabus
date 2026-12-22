@@ -9,6 +9,7 @@
   "catalogIndexFile": "catalog-index.json",
   "aiPracticesFile": "ai-practices.json",
   "mntcGoalAreasFile": "mntc-goal-areas.json",
+  "sampleWordingFile": "sample-wording.json",
   "faqFile": "faq.html",
   "contentEditorFaqFile": "content-editor-faq.html",
   "placements": {

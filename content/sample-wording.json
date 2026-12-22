@@ -1,0 +1,21 @@
+{
+  "_comment": "Sample wording the builder shows beside an instructor's own fields, each with a Use this wording button. These are starting points, not college policy: nothing here appears in a syllabus unless the instructor uses it. \"field\" is the syllabus data field and must not change; edit only \"text\". Mark each spot the instructor must complete as [fill in: what goes here]; Save as PDF stops until it is replaced.",
+  "owner": "To be confirmed (a job title, not a named person)",
+  "status": "Needs Academic Affairs verification",
+  "source": "SCTCC Syllabus Template Sample, revised July 2026, and the sample text already shown in the builder",
+  "lastReviewed": "2026-12-22",
+  "samples": [
+    { "field": "instructor.officeHours", "text": "Other times by appointment. Office hours are not held during breaks." },
+    { "field": "instructor.responseTime", "text": "You can expect a response to email questions within 24 hours Mondays–Thursdays." },
+    { "field": "course.modalityNote", "text": "The lecture component of this course is online with pre-recorded lectures." },
+    { "field": "course.courseLogin", "text": "If you have not logged in to the course and participated in the Discussions by [fill in: date and time], you will be dropped from the course during the first week." },
+    { "field": "policies.attendance", "text": "Please see me or send me an email with any attendance-related issues throughout the semester." },
+    { "field": "policies.lateWork", "text": "Late work is not accepted." },
+    { "field": "grading.intro", "text": "There are [fill in: number] units in this course, with each unit consisting of [fill in: number] week(s). Each week we will cover [fill in: number] chapters in the textbook for a total of [fill in: number] chapters. Assessments for the course include: [fill in: list of assessments]" },
+    { "field": "grading.gradesNarrative.postedWhere", "text": "You can check your grade through D2L Brightspace Grades at any point during the semester. If you have any questions, please contact me immediately." },
+    { "field": "grading.gradesNarrative.turnaround", "text": "You can expect to have graded assignments returned within 5 days of the due date." },
+    { "field": "grading.gradesNarrative.additional", "text": "Your grade will reflect how well you have mastered the material, not how hard you have worked." },
+    { "field": "grading.timeCommitment", "text": "You should expect to spend two hours outside of class for each hour of lecture and one hour outside of class for each hour of lab. For this course, that means a total expectation of [fill in: number] hours per week outside of the classroom. If you do not feel you can fulfill this expectation, you should consider whether this class best fits this term for you." },
+    { "field": "calendar.locationStatement", "text": "The complete, current schedule is posted in D2L under Content > Course Schedule." }
+  ]
+}

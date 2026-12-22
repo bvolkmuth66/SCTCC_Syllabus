@@ -1233,6 +1233,7 @@
     catalogIndex: () => (state.content && state.content.catalogIndex) || null,
     aiPractices: () => (state.content && state.content.aiPractices) || [],
     mntcGoalNames: () => (state.content && state.content.mntcGoals) || null,
+    sampleWording: () => (state.content && state.content.sampleWording) || {},
     loadCatalogFile: (fileName) => SCTCC.contentLoader.loadJsonFile(fileName, config),
     collegeGradingScale,
     collegeGradingScaleLoaded: () => Boolean(state.content && state.content.gradingScale && state.content.gradingScale.length),
@@ -1288,6 +1289,7 @@
     SCTCC.editor.refreshGrading(); /* the college grading scale has loaded */
     SCTCC.editor.refreshCatalog(); /* the catalog list has loaded */
     SCTCC.editor.refreshAiPractices(); /* the course AI practices have loaded */
+    SCTCC.editor.refreshSampleWording(); /* the sample wording has loaded */
     document.body.classList.add("content-ready");
 
     announce(state.content.errors.length

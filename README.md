@@ -99,6 +99,7 @@ SCTCC_Syllabus/
 │   ├── grading-scale.json          College default grading scale (Academic Affairs)
 │   ├── ai-practices.json           College course AI practices faculty can start from
 │   ├── mntc-goal-areas.json        MnTC goal area names shown beside the goal numbers
+│   ├── sample-wording.json         Sample wording beside the instructor's own fields (Use this wording)
 │   ├── catalog-index.json          The two college catalogs the builder compares with
 │   ├── catalog-YYYY-YY.json        Course descriptions, outcomes, and credits (built from the catalog PDF)
 │   ├── faq.html                    The instructor FAQs (questions and answers)
@@ -391,6 +392,12 @@ The editor compares the instructor's course description, student learning outcom
 To run the build yourself: `python3 scripts/build-catalog.py` (needs `pdftotext` from poppler-utils), or `--pdf 2026-27=catalog.pdf` for a downloaded PDF.
 
 **Known catalog gaps (2026–27 build).** A few catalog entries have no outcomes (for example DVRS 1320, LCOM 0001, SPEC 2850), and internships list variable credits; for these the builder says the catalog lists none and does not compare. Course text is compared ignoring capitals, spacing, and punctuation. The catalog hyphenates words at line ends; the build rejoins them using the catalog's own words (so "profes-sional" becomes "professional" but "Wide-Area" and "Hyper-V" keep their hyphens). If a future catalog changes its page layout, the build notes report any entry that picked up page header or footer text; adjust `FOOTER_HEIGHT` and `FIRST_PAGE_HEADING_HEIGHT` in the script.
+
+## Sample wording
+
+Twelve of the instructor's own fields (such as Late policy, Attendance, Grading turnaround, and Time commitment) show a sample with a **Use this wording** button. It copies the sample into the box, asks first if the instructor has typed something else, and turns on the section if it was off. A sample is never added to a syllabus by itself.
+
+The samples are in `content/sample-wording.json` (manifest key `sampleWordingFile`). They come from the SCTCC Word template and need Academic Affairs verification. Edit only `text`; `field` is the syllabus data field. Write each spot the instructor must complete as `[fill in: what goes here]`: **Save as PDF** stops while one is left. The content check confirms the fields exist and the blanks use that form. If the file can't be loaded, the fields work as usual without samples.
 
 ## Course AI practices
 

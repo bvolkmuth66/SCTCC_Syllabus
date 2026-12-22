@@ -130,7 +130,8 @@ window.SCTCC = window.SCTCC || {};
     /\bLIST ASSIGNMENT\b/,
     /\bDATE & TIME\b/,
     /\bCODE NUMBER\b/,
-    /\b1-XXX\b/
+    /\b1-XXX\b/,
+    /\[fill in: [^\]]*\]/i /* a blank in the sample wording (content/sample-wording.json) */
   ];
 
   const SKIP_SCAN = new Set(["instructor.photoData", "meta.id", "schemaVersion", "institution.name"]);
